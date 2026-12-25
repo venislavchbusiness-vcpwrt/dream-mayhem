@@ -634,7 +634,7 @@ const UN = 17.1,
     DASH_K: 5,
     DASH_T: 0.3,
     RESPAWN: 8,
-    GOAL: 10,
+    GOAL: 20,
     HILL: 100,
     CAPT: 2.5,
     TIME: { tdm: 240, koth: 300 },
@@ -6888,7 +6888,7 @@ function versus(c, mx) {
   txt(c, G.mode === 'koth' ? 'King of the hill' : 'Team deathmatch', mx, 62 * U, 24 * U, '#fff');
   txt(
     c,
-    G.mode === 'koth' ? 'Hold the middle. First to 100 points' : 'First to 10 kills',
+    G.mode === 'koth' ? 'Hold the middle. First to 100 points' : 'First to 20 kills',
     mx,
     80 * U,
     15 * U,
@@ -7170,7 +7170,7 @@ function setM(k) {
   mode = k;
   $('g0').setAttribute('aria-pressed', k === 'tdm');
   $('g1').setAttribute('aria-pressed', k === 'koth');
-  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 10 kills, or 4 minutes.';
+  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 20 kills, or 4 minutes.';
   try {
     localStorage.idm_g = k;
   } catch (e) {}
