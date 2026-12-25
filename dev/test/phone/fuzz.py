@@ -15,7 +15,7 @@ with game() as (b, U):
         g.set_viewport_size(dict(zip(('width','height'),random.choice(sizes))));g.wait_for_timeout(350)
         bad=g.evaluate("()=>{const r=[];if(X.G.P.some(p=>!Number.isFinite(p.x+p.y+p.hp+p.ang)))r.push('nan');const s=document.getElementById('stage').getBoundingClientRect();if(Math.abs(s.width-innerWidth)>2||Math.abs(s.height-innerHeight)>2)r.push('size '+[s.width,s.height,innerWidth,innerHeight]);return r}")
         if bad:er.append(str(bad))
-        g.evaluate("X.G.time=.01;X.G.ready=0");g.wait_for_selector('#end.on',timeout=15000);rounds+=1
+        g.evaluate("X.G.time=.01;X.G.score=[3,2];X.G.ready=0");g.wait_for_selector('#end.on',timeout=15000);rounds+=1
         if rounds%4==0:g.evaluate("document.getElementById('back').click()");g.wait_for_timeout(200)
     print('rounds',rounds,'leftovers',g.evaluate("X.n()"),'errors',er[:6])
     g.set_viewport_size({'width':667,'height':375});g.evaluate("document.getElementById('back').click()");g.wait_for_timeout(500);g.screenshot(path=OUT+'/small.jpg',type='jpeg')

@@ -1865,9 +1865,10 @@ function tick(dt) {
     else {
       G.time -= dt;
       if (G.mode === 'koth') hill(dt);
+      /* level when the clock runs out: it stays at 0:00 and the next kill (or point) wins */
       if (G.time <= 0 && G.state === 'play') {
         G.time = 0;
-        finish();
+        if (G.score[0] !== G.score[1]) finish();
       }
     }
   } else if (G.state === 'demo' && G.mode === 'koth') hill(dt);
