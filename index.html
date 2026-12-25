@@ -2486,9 +2486,10 @@ function tick(dt) {
     else {
       G.time -= dt;
       if (G.mode === 'koth') hill(dt);
+      /* level when the clock runs out: it stays at 0:00 and the next kill (or point) wins */
       if (G.time <= 0 && G.state === 'play') {
         G.time = 0;
-        finish();
+        if (G.score[0] !== G.score[1]) finish();
       }
     }
   } else if (G.state === 'demo' && G.mode === 'koth') hill(dt);
@@ -6538,7 +6539,30 @@ function frame(dt) {
 }
 
 let vg;
+/* the end of a match: a call at one minute, a tick for each of the last ten seconds, and "next kill wins" when it is level at 0:00.
+   Every phone works it out from the clock and the score it already has */
+const lastWin = () => G.state === 'play' && G.time <= 0 && G.score[0] === G.score[1];
+let clkWas = 0;
+function clock() {
+  const a = clkWas,
+    b = G.time,
+    s = Math.ceil(b);
+  clkWas = b;
+  if (G.state !== 'play' || G.ready > 0 || a - b > 3 || a <= b) return;
+  const call = (o) => {
+    SAY.push(Object.assign({ t: 0 }, o));
+    if (SAY.length > 2) SAY.shift();
+  };
+  if (a > 60 && b <= 60) {
+    const d = G.score[G.me.team] - G.score[1 - G.me.team];
+    call({ a: '1 minute left', m: d > 0 ? 'Ahead by ' + d : d < 0 ? 'Behind by ' + -d : 'Dead level', c: '#ffb35c' });
+    snd('go', 0.45);
+  }
+  if (s > 0 && s <= 10 && s < Math.ceil(a)) snd('tick', s > 3 ? 0.4 : 0.6, undefined, s > 3 ? 1 : 1.35);
+  if (a > 0 && lastWin()) snd('go', 0.6);
+}
 function hud(c, dt) {
+  clock();
   const m = G.me,
     t = T0;
   hurtV = Math.max(0, hurtV - dt * 1.7);
@@ -6733,7 +6757,7 @@ function hud(c, dt) {
     const sw = c.measureText(q.m).width + 24 * U,
       rt = m && m.dead && m.by ? LW - 308 * U : LW - 20 * U,
       ft = Math.min(1, (rt - 20 * U) / sw);
-    c.translate(Math.min(mx, rt - (sw * ft) / 2), (84 + i * 56) * U);
+    c.translate(Math.min(mx, rt - (sw * ft) / 2), (84 + i * 56 + (G.state === 'play' && G.time <= 10 ? (G.mode === 'koth' ? 74 : 50) : 0)) * U);
     c.scale(ft, ft);
     c.transform(1, 0, -0.12, 1, 0, 0);
     c.scale(z, z);
@@ -6752,6 +6776,22 @@ function hud(c, dt) {
       txt(c, 'Fight!', mx, LH * 0.44, (64 + Math.max(0, goT - 0.6) * 260) * U, '#ffb35c', 'center', F1, 9);
       c.globalAlpha = 1;
     }
+    if (G.ready <= 0 && G.time > 0 && G.time <= 10) {
+      const n = Math.ceil(G.time),
+        u = n - G.time;
+      txt(c, n, mx, (G.mode === 'koth' ? 116 : 92) * U, (46 + 16 * Math.max(0, 1 - u * 5)) * U, n > 3 ? '#fff' : '#ffb35c', 'center', F1, 7);
+    } else if (lastWin())
+      txt(
+        c,
+        G.mode === 'koth' ? 'Next point wins' : 'Next kill wins',
+        mx,
+        (G.mode === 'koth' ? 98 : 86) * U,
+        (25 + 1.5 * Math.sin(t * 5)) * U,
+        '#ffb35c',
+        'center',
+        F1,
+        6,
+      );
     if (G.cl && performance.now() - NET.rx > 2000) txt(c, 'Waiting for ' + NET.hostName + '…', mx, LH * 0.36, 24 * U, '#fff');
     if (G.ready <= 0 && !m.dead) hint(c, m, mx);
   }
@@ -7170,7 +7210,7 @@ function setM(k) {
   mode = k;
   $('g0').setAttribute('aria-pressed', k === 'tdm');
   $('g1').setAttribute('aria-pressed', k === 'koth');
-  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 20 kills, or 4 minutes.';
+  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 20 kills, or 4 minutes. If it is level, the next kill wins.';
   try {
     localStorage.idm_g = k;
   } catch (e) {}
