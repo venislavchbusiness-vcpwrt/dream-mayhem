@@ -36,7 +36,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 ## Numbers worth knowing
 - Distances in px of the world: 3660 wide, floors 120 apart. Run 222 px/s, jump 616 px/s up (148 px high), gravity 1283, faster fall after a jump, floaty after the second one. Dash 180 px.
 - Health 625 (sniper) to 1688 (flamethrower). Full arrow 250, full sniper shot 375, shotgun blast 213, minigun 13 a bullet at 20 a second.
-- Deathmatch 10 kills or 4 minutes. King of the hill 100 points or 5 minutes. Respawn 8 s, 3 s protected.
+- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). King of the hill 100 points or 5 minutes. Respawn 8 s, 3 s protected.
 - A sentry lasts 30 s. Orb powers cost 30 or 35. A kill drops 3 orbs or more.
 - Shots pass the thin platforms, only solid ground stops them.
 
