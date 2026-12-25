@@ -5505,14 +5505,16 @@ function mAim(m) {
   return Math.atan2(wy - sy, wx - sx);
 }
 let aimA = null;
-/* changed your mind: aim, then bring the thumb back to where it started and let go. Nothing is fired, nothing is spent.
-   Works for the special and for the weapons that fire when you let go. The main button needs a longer way out and a more exact way back */
+/* changed your mind: pull the thumb back inside the button's circle and let go. Nothing is fired, nothing is spent. The aim line
+   is gone while you are inside, that is the only sign (he did not want a cross). Works for the special and for the weapons that fire
+   when you let go. A thumb that never left the circle still fires: a tap, or a short pull */
 const NOAIM = ['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'],
   aimed = (m) => !NOAIM.includes(kit(m, 1));
 function backOut(t) {
-  const d = Math.hypot(t.x - t.x0, t.y - t.y0);
-  if (d > (t.k === 'A' ? 34 : 26) * U) t.out = true;
-  return !!t.out && d < (t.k === 'A' ? 15 : 18) * U;
+  const b = btn()[t.k],
+    d = Math.hypot(t.x - b[0], t.y - b[1]);
+  if (d > b[2] + 3 * U && Math.hypot(t.x - t.x0, t.y - t.y0) > 20 * U) t.out = true;
+  return !!t.out && d < b[2] - 1 * U;
 }
 function readInput() {
   const m = me();
@@ -6933,7 +6935,7 @@ const TIP = [
   'Yastreb and Samodiva hit hardest when fully drawn.',
   'Do not shoot or get hit for 3 seconds, and you start to heal.',
   'Panela fires when you let go of the button.',
-  'Changed your mind while aiming? Slide your thumb back to the cross and let go.',
+  'Changed your mind while aiming? Let go inside the button and nothing is fired.',
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -7190,30 +7192,6 @@ function pads(c, m) {
   }
   c.stroke();
   slots(c, m);
-  /* the way out while you aim: a cross where the thumb started */
-  if (on.S && on.S.out && aimed(m) && m.cd <= 0.4) cross(c, on.S, LW - 14 * U, b.S[1] - b.S[2] - 16 * U, 'right');
-  if (at && at.out && !C(m).auto) cross(c, at, b.A[0], b.A[1] - b.A[2] - 12 * U, 'center');
-}
-function cross(c, q, x, y, al) {
-  const no = backOut(q),
-    z = (no ? 11 : 7) * U;
-  c.globalAlpha = no ? 1 : 0.75;
-  c.fillStyle = no ? '#b52a1e' : '#0b1417d0';
-  c.strokeStyle = '#fff';
-  c.lineWidth = 2.6 * U;
-  c.beginPath();
-  c.arc(q.x0, q.y0, (no ? 24 : 16) * U, 0, 7);
-  c.fill();
-  c.stroke();
-  c.lineWidth = 4 * U;
-  c.beginPath();
-  c.moveTo(q.x0 - z, q.y0 - z);
-  c.lineTo(q.x0 + z, q.y0 + z);
-  c.moveTo(q.x0 + z, q.y0 - z);
-  c.lineTo(q.x0 - z, q.y0 + z);
-  c.stroke();
-  c.globalAlpha = 1;
-  if (no) txt(c, 'Let go to cancel', x, y, 18 * U, '#fff', al);
 }
 /* ---------- menus ---------- */
 const cards = CLS.map((_, i) => $('c' + i)),
