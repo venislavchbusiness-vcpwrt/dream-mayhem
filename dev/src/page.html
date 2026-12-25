@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dream Mayhem</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="description" content="Six mercs, one frozen factory. Fight together or against each other.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1b20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Mayhem">
+<meta property="og:title" content="Dream Mayhem"><meta property="og:description" content="Tap to join the fight."><meta property="og:image" content="{{BASE}}card.jpg"><meta property="og:type" content="website">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<style>
+/*FONTS*/
+
+:root{color-scheme:dark;--ice:#dff0f0;--deep:#10232a;--blue:#35c5ea;--red:#f0453a;--hot:#ff8a2b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#10232a;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{font:500 16px/1.3 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ice);position:fixed;inset:0}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scr{position:absolute;inset:0;display:none}.scr.on{display:grid}
+h1,h2,button b{font-family:"Russo One",Impact,sans-serif;font-weight:400}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#menu{grid-template-columns:31fr 31fr 38fr;background:linear-gradient(90deg,#0a1418f0 0 24%,#0a141870 48%,#0a1418ea 66%)}
+#side{padding:14px 0 14px 28px;display:flex;flex-direction:column;justify-content:center;gap:11px}
+p{margin:0}#side p{font-size:16px;color:#b9d3d6}
+h1{margin:0 0 2px;font-size:38px;line-height:.92;color:#fff;transform:skewX(-6deg);transform-origin:0 100%}
+.seg{display:flex;gap:3px}.seg button{flex:1;min-height:40px;background:#20383f;font-size:16px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ice);color:var(--deep)}
+.go{background:var(--hot);color:#1d0d02;min-height:58px;padding:0 26px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.go b{font-size:26px}.go:active,.alt:active,.row button:active{transform:translateY(2px)}
+#mid{position:relative}#hero{position:absolute;inset:8px 0 4px;width:100%;height:calc(100% - 12px)}
+#gear{padding:12px 24px 10px 6px;display:flex;flex-direction:column;justify-content:center;gap:7px}
+#who{display:flex;gap:8px;align-items:center}#who div{flex:1}#who b{display:block;font:400 21px/1.1 "Russo One",Impact,sans-serif;color:#fff}#who span{font-size:14px;line-height:1.15;color:#b9d3d6;display:block}
+.card{width:56px;height:56px;background:#1c343c;overflow:hidden;opacity:.6}.card canvas{width:56px;height:56px;display:block}.card[aria-pressed=true]{opacity:1;background:#3a7f94;box-shadow:inset 0 0 0 3px #fff}#c1[aria-pressed=true]{background:#8a5230}
+.row{display:flex;align-items:center;gap:9px;margin-bottom:6px}.row:last-child{margin:0}.row span{width:74px;font-size:15px;font-weight:700;color:#d5e6e6}.row button{width:44px;height:44px;border-radius:50%;opacity:.5}.row canvas{width:44px;height:44px;display:block}.row button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px #fff}
+#tell{background:#0b191ecc;padding:7px 12px;min-height:54px;font-size:15px;line-height:1.2;color:#d5e6e6}#tell b{display:block;font-size:17px;color:#fff}
+#side .seg button,#net .seg button{white-space:nowrap;font-size:15px;padding:0 7px;flex:1 1 auto}[hidden]{display:none!important}.pair{display:flex;gap:6px}.pair .go{flex:1;padding:0 14px}.pair .alt{padding:0 12px;font-size:16px;background:#2b6577}
+#cast{position:absolute;top:10px;left:0;right:0;display:flex;gap:4px;justify-content:center}#cast .card{flex:1;max-width:44px;height:44px}#cast .card canvas{width:100%;height:44px;object-fit:contain}#c1[aria-pressed=true]{background:#3a7f94!important}
+.row{gap:5px!important}.row span{width:66px!important}.hot{background:var(--blue)!important;color:var(--deep)}#call{position:absolute;left:14px;top:58px;z-index:4;background:var(--hot);color:#1d0d02;min-height:44px;padding:0 18px;font-size:17px;font-weight:700}
+#net{background:#0b191ef2;align-content:center;justify-items:center;gap:11px;padding:14px 30px;text-align:center}#net h2{margin:0;font-size:32px}#net label{font-size:17px;font-weight:700}#net input{font:700 18px "Saira Condensed",sans-serif;color:#fff;background:#20383f;border:0;height:40px;width:170px;padding:0 12px;margin-left:8px;user-select:text;-webkit-user-select:text}
+#net p{font-size:17px;color:#b9d3d6;max-width:52ch}#n0,#n1,#hostbox{display:grid;gap:10px;justify-items:center}#rooms{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#rooms .alt{background:var(--blue);color:var(--deep)}#hostbox .seg button{padding:0 16px;white-space:nowrap}#net .go{min-width:210px}#net .go:disabled{opacity:.4}#who2{color:#fff!important;font-weight:700}
+#end{background:#0b191ee6;align-content:center;justify-items:center;gap:12px;padding:14px 30px}
+#end h2{margin:0;font-size:44px;line-height:1;transform:skewX(-6deg)}
+#rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;width:min(640px,100%)}
+#rows div{display:grid;grid-template-columns:1fr 34px 34px 34px;background:#1b5a6c;padding:7px 12px;font-size:17px;font-weight:700;text-align:right}
+#rows div>:first-child{text-align:left}#rows .r{background:#79271f}#rows .me{box-shadow:inset 0 0 0 2px #fff}#rows .h{background:none;padding-block:0;font-size:14px;color:#a9c4c7}
+.btns{display:flex;gap:10px;align-items:stretch}.alt{background:#20404a;min-height:56px;padding:0 22px;font-size:18px;font-weight:700}
+#snd{position:absolute;left:28px;top:10px;z-index:3;min-width:88px;min-height:36px;background:#20383f;font-size:15px;font-weight:700;display:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-size:22px;background:#0d1a1f}#load i{display:block;width:240px;height:8px;background:#20383f}#bar{display:block;height:8px;width:0;background:var(--hot)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.row{gap:1px!important}.row span{width:47px!important;flex:none}.row button{width:37px;flex:none}.row canvas{width:35px;height:35px;margin:4px 1px}.row button{border-radius:22px}.row button[aria-pressed=true]{box-shadow:none}.row button[aria-pressed=true] canvas{border-radius:50%;box-shadow:0 0 0 2.5px #fff}
+.pair .go{flex:1 0 118px;padding:0 4px}.pair .alt{flex:0 1 106px;min-width:0;padding:0 8px;white-space:normal;line-height:1.1;font-size:16px}
+#tally{margin:0;font-size:17px;font-weight:700;color:#cfe3e6;text-align:center}
+.go b{display:inline-block;padding:0 8px;white-space:nowrap}#menu h1{font-size:29px;white-space:nowrap;margin-top:38px}
+</style></head><body>
+<div id="stage"><canvas id="cv"></canvas>
+<div id="menu" class="scr"><div id="side"><h1>Dream Mayhem</h1><div class="seg"><button id="g0">Deathmatch</button><button id="g1">King of the hill</button></div><p id="gt"></p>
+<div class="seg" id="diff"><button id="d0">Easy</button><button id="d1">Normal</button><button id="d2">Hard</button></div>
+<div class="pair"><button class="go" id="play"><b>Fight</b></button><button class="alt" id="tog" hidden>Play with a friend</button></div></div><div id="mid"><canvas id="hero"></canvas><div id="cast"><button class="card" id="c0" aria-label="Borsuk, heavy"><canvas></canvas></button><button class="card" id="c1" aria-label="Yastreb, archer"><canvas></canvas></button><button class="card" id="c2" aria-label="Kuker, flamethrower"><canvas></canvas></button><button class="card" id="c3" aria-label="Panela, shotgun"><canvas></canvas></button><button class="card" id="c4" aria-label="Iskra, machine pistol"><canvas></canvas></button><button class="card" id="c5" aria-label="Samodiva, sniper"><canvas></canvas></button></div></div>
+<div id="gear"><div id="who"><div><b id="mn"></b><span id="md"></span></div></div><div id="kit"></div><p id="tell"><b id="kn"></b><span id="kd"></span></p></div></div>
+<div id="end" class="scr"><h2 id="res"></h2><p id="tally"></p><div id="rows"></div><div class="btns"><button class="go" id="again"><b>Rematch</b></button><p id="ewait" hidden></p><button class="alt" id="back">Change merc</button></div></div>
+<div id="net" class="scr"><h2>Play together</h2><label>Your name<input id="nick" maxlength="12" autocomplete="off" placeholder="Player"></label><div id="n0"><p id="nhow"></p><button class="go" id="nopen"><b id="nb">Play</b></button></div><div id="n1" hidden><p id="who2"></p><div id="hostbox"><div class="seg"><button id="same">Same team</button><button id="vers">Against each other</button></div><button class="go" id="nfight"><b>Fight</b></button></div><p id="nwait"></p></div><button class="go" id="nlink" hidden><b id="nlb">Send the link</b></button><p id="nmsg"></p><div class="btns"><button class="alt" id="nleave">Leave room</button><button class="alt" id="nback">Back</button></div></div>
+<button id="call" hidden></button>
+<button id="snd">Sound on</button>
+<div id="load"><span id="lt">Heating up the plant…</span><i><span id="bar"></span></i></div></div>

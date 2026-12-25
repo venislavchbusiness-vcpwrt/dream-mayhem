@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+dev/test/package-lock.json
+dev/art/out/
+dev/art/graf.raw
+dev/art/arena
+dev/art/mercs
+dev/art/bg
+dev/art/barrel
