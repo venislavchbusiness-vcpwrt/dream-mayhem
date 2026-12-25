@@ -20,7 +20,7 @@ with game() as (b, U):
         x, y = B['A'][:2]
         for c, name in ((1, 'bow'), (5, 'rifle'), (3, 'shotgun'), (0, 'minigun')):
             sh = "[X.G.me.sn|0,X.G.me.ch]"
-            for path, fires in (([(x - 60 * u, y)], True), ([(x - 60 * u, y), (x - 5 * u, y)], False), ([(x - 60 * u, y), (x, y), (x - 45 * u, y)], True), ([], True), ([(x - 25 * u, y), (x - 9 * u, y)], True)):
+            for path, fires in (([(x - 60 * u, y)], True), ([(x - 60 * u, y), (x - 5 * u, y)], False), ([(x - 60 * u, y), (x, y), (x - 62 * u, y)], True), ([(x - 75 * u, y), (x - 40 * u, y + 5 * u)], False), ([], True), ([(x - 25 * u, y), (x - 9 * u, y)], True)):
                 if c == 0: continue
                 g.evaluate(R, [c, 0]); wait(40); n0 = g.evaluate(sh)[0]; t(4, 'down', x, y); wait(60)
                 for p in path: t(4, 'move', *p); wait(60)

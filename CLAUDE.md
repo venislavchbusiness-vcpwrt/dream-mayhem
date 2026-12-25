@@ -17,7 +17,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 - Not chaotic, not too fast. Challenging but manageable. Slow, long strides, no fast little legs.
 - **No auto-aim.** The shot goes where the thumb points.
 - Big buttons with clear gaps. A press on jump must never shoot. Jump and shoot are on the right, arrows on the left.
-- An aimed special (hook, rocket and so on), and the bow, rifle and shotgun, can be called off: thumb back to where it started, let go (`backOut` in `game.js`). A plain tap still fires straight ahead.
+- An aimed special (hook, rocket and so on), and the bow, rifle and shotgun, can be called off: thumb back inside the button's circle, let go (`backOut` in `game.js`). No cross or text for it, he does not want that. A plain tap still fires straight ahead.
 - All mercs heal once they stop fighting for 3 seconds.
 - The mercs are even with each other, but each is strong in his own area.
 - Everything unlocked, no paying to win. Fight noises are fine. The painted red barrels are only decoration, and that is fine.
