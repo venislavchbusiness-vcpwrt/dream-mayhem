@@ -5384,6 +5384,7 @@ addEventListener('pointermove', (e) => {
   if (!t) return;
   t.x = x;
   t.y = y;
+  if (t.k === 'S') backOut(t);
   if (t.k === 'mv') {
     const d = x < 109 * U + 8 ? -1 : 1;
     if (d !== t.d && Math.abs(x - 109 * U - 8) > 8 * U) t.d = d;
@@ -5412,6 +5413,7 @@ function up(e) {
   delete TT[e.pointerId];
   const m = me();
   if (m && t.k === 'S') {
+    if (aimed(m) && backOut(t)) return;
     m.in.abil = true;
     const dx = t.x - t.x0,
       dy = t.y - t.y0;
@@ -5472,6 +5474,14 @@ function mAim(m) {
   return Math.atan2(wy - sy, wx - sx);
 }
 let aimA = null;
+/* changed your mind about the special: aim it, then bring the thumb back to where it started and let go. Nothing is fired, nothing is spent */
+const NOAIM = ['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'],
+  aimed = (m) => !NOAIM.includes(kit(m, 1));
+function backOut(t) {
+  const d = Math.hypot(t.x - t.x0, t.y - t.y0);
+  if (d > 26 * U) t.out = true;
+  return !!t.out && d < 18 * U;
+}
 function readInput() {
   const m = me();
   if (!m) {
@@ -5496,7 +5506,7 @@ function readInput() {
       t.far = far;
       n.relAim = far ? aimA : null;
     }
-    if (t.k === 'S' && !['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'].includes(kit(m, 1)) && far)
+    if (t.k === 'S' && aimed(m) && !backOut(t) && far)
       n.abilAim = Math.atan2(dy, dx);
   }
   if (mouse && !m.touch) {
@@ -5624,7 +5634,7 @@ const onFoe = (m, x, y) => {
 };
 function arc(c, m, a, ab) {
   const k = ab ? kit(m, 1) : 0;
-  if (ab && ['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'].includes(k)) return;
+  if (ab && NOAIM.includes(k)) return;
   a = lim(a, ab ? 0.785 : 1.047);
   const s0 = m.ang;
   m.ang = a;
@@ -6872,6 +6882,7 @@ const TIP = [
   'Yastreb and Samodiva hit hardest when fully drawn.',
   'Do not shoot or get hit for 3 seconds, and you start to heal.',
   'Panela fires when you let go of the button.',
+  'Aiming a special and changed your mind? Slide your thumb back to the cross and let go.',
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -7128,6 +7139,27 @@ function pads(c, m) {
   }
   c.stroke();
   slots(c, m);
+  /* the way out while you aim a special: a cross where the thumb started */
+  const q = on.S;
+  if (q && q.out && aimed(m) && m.cd <= 0) {
+    const no = backOut(q),
+      z = (no ? 11 : 8) * U;
+    c.fillStyle = no ? '#b52a1e' : '#0b1417d0';
+    c.strokeStyle = '#fff';
+    c.lineWidth = 2.6 * U;
+    c.beginPath();
+    c.arc(q.x0, q.y0, (no ? 24 : 18) * U, 0, 7);
+    c.fill();
+    c.stroke();
+    c.lineWidth = 4 * U;
+    c.beginPath();
+    c.moveTo(q.x0 - z, q.y0 - z);
+    c.lineTo(q.x0 + z, q.y0 + z);
+    c.moveTo(q.x0 + z, q.y0 - z);
+    c.lineTo(q.x0 - z, q.y0 + z);
+    c.stroke();
+    if (no) txt(c, 'Let go to cancel', LW - 14 * U, b.S[1] - b.S[2] - 16 * U, 18 * U, '#fff', 'right');
+  }
 }
 /* ---------- menus ---------- */
 const cards = CLS.map((_, i) => $('c' + i)),
