@@ -1056,7 +1056,7 @@ function size(first) {
   const nS = z * DPR;
   U = clamp(Math.min(LH / 390, LW / 740), 0.72, 1.5);
   S = nS;
-  $('menu').style.zoom = $('net').style.zoom = $('end').style.zoom = clamp(Math.min(LH / 375, LW / 760), 0.6, 1.6);
+  $('menu').style.zoom = $('net').style.zoom = $('end').style.zoom = $('pause').style.zoom = clamp(Math.min(LH / 375, LW / 760), 0.6, 1.6);
 }
 const pt = (e) => (rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]);
 /* ---------- controls ---------- */
@@ -1080,6 +1080,22 @@ try {
   diff = +(localStorage.idm_d ?? 1);
 } catch (e) {}
 const me = () => (G.state === 'play' && G.me && !G.me.dead ? G.me : null);
+/* the merc choices sit where the buttons were, so for the first second after dying they are neither shown nor pressed */
+let deadAt = 0;
+const justDied = () => !deadAt || performance.now() - deadAt < 1000;
+/* the small button in the corner that asks before leaving */
+const QB = () => [LW - 24 * U, 21 * U, 14 * U];
+/* a special pressed up to 0.4 s too early waits and goes off the moment it is ready */
+let abQ = null;
+function special(m, a) {
+  const bc = kit(m, 1) === 'blink' && G.B.some((b) => b.t === 12 && b.p === m);
+  abQ = null;
+  if (m.cd > 0 && m.cd <= 0.4 && !bc) abQ = { m, a, t: performance.now() + 600 };
+  else {
+    m.in.abil = true;
+    m.in.abilRel = a;
+  }
+}
 function tapDir(d) {
   const n = performance.now() / 1000;
   if (lastTap.d === d && n - lastTap.t < 0.3) {
@@ -1093,7 +1109,18 @@ cv.addEventListener('pointerdown', (e) => {
   audio();
   if (G.state !== 'play') return;
   const [x, y] = pt(e);
+  if (Math.hypot(x - QB()[0], y - QB()[1]) < 25 * U) return askLeave();
   if (G.me.dead) {
+    const b = btn();
+    for (const [k, d] of [
+      ['L', -1],
+      ['R', 1],
+    ])
+      if (e.pointerType !== 'mouse' && Math.hypot(x - b[k][0], y - b[k][1]) < b[k][2] * 1.25) {
+        TT[e.pointerId] = { x0: x, y0: y, x, y, t: performance.now(), k: 'mv', d };
+        return;
+      }
+    if (justDied()) return;
     for (let c = 0; c < NC; c++)
       if (Math.hypot(x - swp(c)[0], y - swp(c)[1]) < 30 * U) {
         G.me.next = c;
@@ -1162,7 +1189,7 @@ addEventListener('pointermove', (e) => {
   if (!t) return;
   t.x = x;
   t.y = y;
-  if (t.k === 'S') backOut(t);
+  if (t.k === 'S' || t.k === 'A') backOut(t);
   if (t.k === 'mv') {
     const d = x < 109 * U + 8 ? -1 : 1;
     if (d !== t.d && Math.abs(x - 109 * U - 8) > 8 * U) t.d = d;
@@ -1179,10 +1206,7 @@ function up(e) {
     if (e.button === 2 && K.ab) {
       K.ab = false;
       const m = me();
-      if (m) {
-        m.in.abil = true;
-        m.in.abilRel = mAim(m);
-      }
+      if (m) special(m, mAim(m));
     } else K.fire = false;
     return;
   }
@@ -1192,14 +1216,22 @@ function up(e) {
   const m = me();
   if (m && t.k === 'S') {
     if (aimed(m) && backOut(t)) return;
-    m.in.abil = true;
     const dx = t.x - t.x0,
       dy = t.y - t.y0;
-    m.in.abilRel = Math.hypot(dx, dy) > 12 * U ? Math.atan2(dy, dx) : null;
+    special(m, Math.hypot(dx, dy) > 12 * U ? Math.atan2(dy, dx) : null);
   }
+  if (m && t.k === 'A' && backOut(t)) unload(m);
+}
+/* bow, rifle and shotgun fire when you let go. This lets go without firing */
+function unload(m) {
+  if (C(m).auto) return;
+  m.was = false;
+  m.ch = 0;
 }
 addEventListener('pointerup', up);
 addEventListener('pointercancel', (e) => {
+  const m = me();
+  if (m && TT[e.pointerId]?.k === 'A') unload(m);
   delete TT[e.pointerId];
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1221,10 +1253,7 @@ addEventListener('keydown', (e) => {
   if (e.code.startsWith('Shift')) m.in.dash = K.l ? -1 : K.r ? 1 : m.face;
   if (e.code === 'KeyQ') m.in.sen = true;
   if (e.code === 'KeyR') m.in.pow = true;
-  if (e.code === 'KeyE') {
-    m.in.abil = true;
-    m.in.abilRel = mouse ? mAim(m) : null;
-  }
+  if (e.code === 'KeyE') special(m, mouse ? mAim(m) : null);
 });
 addEventListener('keyup', (e) => {
   const k = KEY[e.code];
@@ -1252,21 +1281,27 @@ function mAim(m) {
   return Math.atan2(wy - sy, wx - sx);
 }
 let aimA = null;
-/* changed your mind about the special: aim it, then bring the thumb back to where it started and let go. Nothing is fired, nothing is spent */
+/* changed your mind: aim, then bring the thumb back to where it started and let go. Nothing is fired, nothing is spent.
+   Works for the special and for the weapons that fire when you let go. The main button needs a longer way out and a more exact way back */
 const NOAIM = ['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'],
   aimed = (m) => !NOAIM.includes(kit(m, 1));
 function backOut(t) {
   const d = Math.hypot(t.x - t.x0, t.y - t.y0);
-  if (d > 26 * U) t.out = true;
-  return !!t.out && d < 18 * U;
+  if (d > (t.k === 'A' ? 34 : 26) * U) t.out = true;
+  return !!t.out && d < (t.k === 'A' ? 15 : 18) * U;
 }
 function readInput() {
   const m = me();
   if (!m) {
-    aimA = null;
+    aimA = abQ = null;
+    if (G.state === 'play' && G.me?.dead) deadAt = deadAt || performance.now();
     return;
   }
+  deadAt = 0;
   const n = m.in;
+  if (abQ && (abQ.m !== m || performance.now() > abQ.t)) abQ = null;
+  if (abQ && m.cd <= 0) special(m, abQ.a);
+  n.off = false;
   n.mx = (K.r ? 1 : 0) - (K.l ? 1 : 0);
   n.aim = null;
   n.fire = false;
@@ -1278,9 +1313,10 @@ function readInput() {
       far = Math.hypot(dx, dy) > 11 * U;
     if (t.k === 'mv') n.mx = t.d;
     if (t.k === 'A') {
-      if (far) aimA = Math.atan2(dy, dx);
+      n.off = !C(m).auto && backOut(t);
+      if (far && !n.off) aimA = Math.atan2(dy, dx);
       n.fire = true;
-      n.aim = far ? aimA : null;
+      n.aim = far || n.off ? aimA : null;
       t.far = far;
       n.relAim = far ? aimA : null;
     }
@@ -1993,7 +2029,7 @@ function frame(dt) {
   }
   const m = me();
   if (m) {
-    if (!C(m).auto && m.ch > 0) arc(c, m, m.ang);
+    if (!C(m).auto && m.ch > 0 && !m.in.off) arc(c, m, m.ang);
     if (m.in.abilAim !== null && m.cd <= 0) arc(c, m, m.in.abilAim, true);
   }
   /* shots */
@@ -2583,6 +2619,16 @@ function hud(c, dt) {
     if (G.cl && performance.now() - NET.rx > 2000) txt(c, 'Waiting for ' + NET.hostName + '…', mx, LH * 0.36, 24 * U, '#fff');
     if (G.ready <= 0 && !m.dead) hint(c, m, mx);
   }
+  if (G.state === 'play') {
+    const [x, y, z] = QB();
+    c.fillStyle = '#0b1417b0';
+    c.beginPath();
+    c.arc(x, y, z, 0, 7);
+    c.fill();
+    c.fillStyle = '#dff0f0';
+    c.fillRect(x - 5.5 * U, y - 6 * U, 4 * U, 12 * U);
+    c.fillRect(x + 1.5 * U, y - 6 * U, 4 * U, 12 * U);
+  }
   if (m.dead && G.state === 'play') {
     txt(c, 'Respawn in ' + Math.ceil(m.dead), mx, LH - 86 * U, 22 * U, '#fff');
     if (m.by) {
@@ -2602,15 +2648,18 @@ function hud(c, dt) {
       txt(c, 'Killed by ' + m.by.name, x + 12 * U, y + 22 * U, 17 * U, '#fff', 'left', F1, 0);
       for (let i = 0; i < 4; i++) icon(c, KIT[m.by.cls][i][m.by.load[m.by.cls][i]][0], x + (26 + i * 38) * U, y + 44 * U, 14 * U);
     }
-    c.fillStyle = '#0b1417c8';
-    c.fillRect(mx - 104 * U, LH - 76 * U, 272 * U, 72 * U);
-    for (let i = 0; i < 4; i++) {
+    const pickNow = !justDied();
+    if (pickNow) {
+      c.fillStyle = '#0b1417c8';
+      c.fillRect(mx - 104 * U, LH - 76 * U, 272 * U, 72 * U);
+    }
+    for (let i = 0; pickNow && i < 4; i++) {
       const o = KIT[m.next][i][m.load[m.next][i]];
       icon(c, o[0], slotX(i), LH - 44 * U, 23 * U);
       txt(c, o[1], slotX(i), LH - 9 * U, 12 * U, '#d5e6e6', 'center', F2, 0);
     }
-    txt(c, CLS[m.next].name + ', ' + CLS[m.next].role, LW - 16 * U, swp(0)[1] - 34 * U, 16 * U, '#fff', 'right');
-    for (let q = 0; q < NC; q++) {
+    if (pickNow) txt(c, CLS[m.next].name + ', ' + CLS[m.next].role, LW - 16 * U, swp(0)[1] - 34 * U, 16 * U, '#fff', 'right');
+    for (let q = 0; pickNow && q < NC; q++) {
       const [x, y] = swp(q),
         r = 25 * U;
       c.fillStyle = m.next === q ? '#2b6577' : '#20383f';
@@ -2660,7 +2709,7 @@ const TIP = [
   'Yastreb and Samodiva hit hardest when fully drawn.',
   'Do not shoot or get hit for 3 seconds, and you start to heal.',
   'Panela fires when you let go of the button.',
-  'Aiming a special and changed your mind? Slide your thumb back to the cross and let go.',
+  'Changed your mind while aiming? Slide your thumb back to the cross and let go.',
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -2917,27 +2966,30 @@ function pads(c, m) {
   }
   c.stroke();
   slots(c, m);
-  /* the way out while you aim a special: a cross where the thumb started */
-  const q = on.S;
-  if (q && q.out && aimed(m) && m.cd <= 0) {
-    const no = backOut(q),
-      z = (no ? 11 : 8) * U;
-    c.fillStyle = no ? '#b52a1e' : '#0b1417d0';
-    c.strokeStyle = '#fff';
-    c.lineWidth = 2.6 * U;
-    c.beginPath();
-    c.arc(q.x0, q.y0, (no ? 24 : 18) * U, 0, 7);
-    c.fill();
-    c.stroke();
-    c.lineWidth = 4 * U;
-    c.beginPath();
-    c.moveTo(q.x0 - z, q.y0 - z);
-    c.lineTo(q.x0 + z, q.y0 + z);
-    c.moveTo(q.x0 + z, q.y0 - z);
-    c.lineTo(q.x0 - z, q.y0 + z);
-    c.stroke();
-    if (no) txt(c, 'Let go to cancel', LW - 14 * U, b.S[1] - b.S[2] - 16 * U, 18 * U, '#fff', 'right');
-  }
+  /* the way out while you aim: a cross where the thumb started */
+  if (on.S && on.S.out && aimed(m) && m.cd <= 0.4) cross(c, on.S, LW - 14 * U, b.S[1] - b.S[2] - 16 * U, 'right');
+  if (at && at.out && !C(m).auto) cross(c, at, b.A[0], b.A[1] - b.A[2] - 12 * U, 'center');
+}
+function cross(c, q, x, y, al) {
+  const no = backOut(q),
+    z = (no ? 11 : 7) * U;
+  c.globalAlpha = no ? 1 : 0.75;
+  c.fillStyle = no ? '#b52a1e' : '#0b1417d0';
+  c.strokeStyle = '#fff';
+  c.lineWidth = 2.6 * U;
+  c.beginPath();
+  c.arc(q.x0, q.y0, (no ? 24 : 16) * U, 0, 7);
+  c.fill();
+  c.stroke();
+  c.lineWidth = 4 * U;
+  c.beginPath();
+  c.moveTo(q.x0 - z, q.y0 - z);
+  c.lineTo(q.x0 + z, q.y0 + z);
+  c.moveTo(q.x0 + z, q.y0 - z);
+  c.lineTo(q.x0 - z, q.y0 + z);
+  c.stroke();
+  c.globalAlpha = 1;
+  if (no) txt(c, 'Let go to cancel', x, y, 18 * U, '#fff', al);
 }
 /* ---------- menus ---------- */
 const cards = CLS.map((_, i) => $('c' + i)),
@@ -2949,7 +3001,8 @@ try {
   if (q && q.length === NC) LOADS = q.map((l, c) => l.slice(0, 4).map((v, i) => clamp(v | 0, 0, KIT[c][i].length - 1)));
 } catch (e) {}
 function show(s) {
-  for (const k of ['menu', 'end', 'net']) $(k).classList.toggle('on', s === k);
+  halt = s === 'pause' && !NET.role;
+  for (const k of ['menu', 'end', 'net', 'pause']) $(k).classList.toggle('on', s === k);
   netUI();
   if (s === 'end') {
     const g = NET.role === 'guest';
@@ -3084,6 +3137,25 @@ function go() {
   music('fight');
   snd('go', 0.6);
 }
+/* alone the match stands still while you decide, with a friend it goes on */
+let halt = false;
+function askLeave() {
+  for (const k in TT) delete TT[k];
+  for (const k in K) K[k] = 0;
+  if (G.me && !C(G.me).auto) unload(G.me);
+  snd('ui', 0.5);
+  show('pause');
+  $('ptitle').textContent = halt ? 'Paused' : 'Leave the match?';
+  $('ptext').textContent = halt ? 'If you leave, this match is lost.' : 'The match goes on while you decide. If you leave, a bot takes your place.';
+}
+$('stay').onclick = () => {
+  snd('ui', 0.5);
+  show('play');
+};
+$('leave').onclick = () => {
+  if (NET.role) netLeave();
+  $('back').onclick();
+};
 $('play').onclick = $('again').onclick = go;
 $('back').onclick = () => {
   snd('ui', 0.5);
@@ -3282,6 +3354,7 @@ function loop(now) {
       if (G.slow <= 0) ended();
     } else sp = dt * 0.3;
   }
+  if (halt && !NET.role) sp = 0;
   acc += sp;
   let n = 0;
   while (acc >= 1 / 60 - 1e-6 && n++ < 8) {
@@ -3631,6 +3704,10 @@ netIn = (p) => {
       p.ch = num2(I[13], 0, 100) / 100;
       n.fire = false;
       n.relAim = num2(I[12], -1e4, 1e4) / 100;
+    } else if (!n.fire) {
+      /* he let go without shooting */
+      p.was = false;
+      p.ch = 0;
     }
   }
   if (I[9] !== c.an) {
