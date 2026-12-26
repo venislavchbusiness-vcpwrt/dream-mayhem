@@ -1,4 +1,4 @@
-"""Calling off a special with the thumb: aim and let go fires, aim and come back does not, a tap fires. python3 cancel.py"""
+"""Calling off a special with the thumb: aim and let go fires, aim and come back does not, a tap fires, except the hook: that one only goes when let go outside its button. python3 cancel.py"""
 import common; common.PEEP += "window.BT=()=>btn();window.SC=()=>[LW,LH,U];window.KT=kit;window.AB=ABIL;"
 from common import game, phone, OUT
 er = []; bad = 0; n = 0
@@ -11,9 +11,9 @@ with game() as (b, U):
         g = phone(b, U, er, w, h); g.tap('#play'); g.wait_for_timeout(300)
         for c in range(6):
             for a in range(4):
-                g.evaluate(RESET, [c, a]); k = g.evaluate("KT(X.G.me,1)"); aimed = k not in ('stim', 'storm', 'burn', 'feed', 'ghost', 'trap')
+                g.evaluate(RESET, [c, a]); k = g.evaluate("KT(X.G.me,1)"); hook = k == 'hook'; aimed = k not in ('stim', 'storm', 'burn', 'feed', 'ghost', 'trap')
                 x, y = g.evaluate("BT().S")[:2]; u = g.evaluate("SC()[2]") * w / g.evaluate("SC()[0]")
-                for name, path, fires in (('back', [(x, y), (x - 60 * u, y + 5 * u), (x - 5 * u, y + 4 * u)], not aimed), ('aim', [(x, y), (x - 60 * u, y)], True), ('tap', [(x, y)], True), ('tap slip', [(x, y), (x - 9 * u, y)], True), ('short aim', [(x, y), (x - 20 * u, y)], True), ('back and out again', [(x, y), (x - 60 * u, y), (x, y), (x - 50 * u, y)], True)):
+                for name, path, fires in (('back', [(x, y), (x - 60 * u, y + 5 * u), (x - 5 * u, y + 4 * u)], not aimed), ('aim', [(x, y), (x - 60 * u, y)], True), ('tap', [(x, y)], not hook), ('tap slip', [(x, y), (x - 9 * u, y)], not hook), ('short aim', [(x, y), (x - 20 * u, y)], not hook), ('back and out again', [(x, y), (x - 60 * u, y), (x, y), (x - 50 * u, y)], True)):
                     s = u and [[p[0], p[1]] for p in path]; g.evaluate(RESET, [c, a]); g.evaluate(GO, [s, False]); g.wait_for_timeout(35)
                     if (w, c, a, name) == (844, 3, 2, 'back'): g.wait_for_timeout(200); g.screenshot(path=OUT + '/cancel1.png')
                     if (w, c, a, name) == (844, 3, 2, 'aim'): g.wait_for_timeout(200); g.screenshot(path=OUT + '/cancel0.png')

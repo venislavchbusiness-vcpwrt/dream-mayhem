@@ -4,6 +4,10 @@ dev/test/package-lock.json
 dev/art/out/
 dev/art/graf.raw
 dev/art/arena
-dev/art/mercs
 dev/art/bg
 dev/art/barrel
+dev/art3d/mh/
+dev/art3d/rb/
+dev/art3d/fr/
+dev/art3d/out/
+dev/art3d/run/

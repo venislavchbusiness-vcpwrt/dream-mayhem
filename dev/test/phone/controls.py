@@ -16,7 +16,7 @@ with game() as (b, U):
         l = "JSON.stringify(X.G.me.load[5])"; q = g.evaluate(l); t(1, 'down', g.evaluate("SLX(0)"), h - 40 * u); t(1, 'up', 0, 0); ok('and your picks', g.evaluate(l) != q)
         g.evaluate(R, [0, 0]); wait(50); g.evaluate("X.G.me.dead=.5;X.G.P[0].dead=.5"); wait(60); t(1, 'down', *B['R'][:2]); wait(700); x = g.evaluate("X.G.me.x"); wait(500); ok('arrow held while dead runs after respawn', g.evaluate("X.G.me.x") - x > 60); t(1, 'up', *B['R'][:2])
         for cd, want in ((.25, True), (1.2, False)):
-            g.evaluate(R, [3, 2]); g.evaluate(f"X.G.me.cd={cd}"); t(3, 'down', *B['S'][:2]); t(3, 'up', *B['S'][:2]); wait(60); n0 = g.evaluate("X.G.me.an|0"); wait(1500 if not want else 350); ok(f'special {cd} s early ' + ('waits and fires' if want else 'does nothing'), (g.evaluate("X.G.me.an|0") > n0) == want)
+            g.evaluate(R, [3, 1]); g.evaluate(f"X.G.me.cd={cd}"); t(3, 'down', *B['S'][:2]); t(3, 'up', *B['S'][:2]); wait(60); n0 = g.evaluate("X.G.me.an|0"); wait(1500 if not want else 350); ok(f'special {cd} s early ' + ('waits and fires' if want else 'does nothing'), (g.evaluate("X.G.me.an|0") > n0) == want)
         x, y = B['A'][:2]
         for c, name in ((1, 'bow'), (5, 'rifle'), (3, 'shotgun'), (0, 'minigun')):
             sh = "[X.G.me.sn|0,X.G.me.ch]"

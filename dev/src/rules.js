@@ -820,7 +820,8 @@ function die(v, src) {
 }
 const goal = () => (G.mode === 'koth' ? T.HILL : T.GOAL);
 function checkWin(w) {
-  if (G.score[w] === goal() - 1 && !G.mp[w]) {
+  /* the last call: one kill to go in a deathmatch, ten points to go on the hill */
+  if (G.score[w] === goal() - (G.mode === 'koth' ? 10 : 1) && !G.mp[w]) {
     G.mp[w] = 1;
     emit('mp', { team: w });
   }

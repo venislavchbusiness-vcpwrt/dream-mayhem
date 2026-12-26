@@ -612,8 +612,22 @@ const spark = (x, y, a, n, col, v = 300, w = 1.8) => {
   }
 };
 const isMe = (p) => p && p === G.me;
+/* where the end of the gun is in the picture. The rules shoot from a slightly different spot, so the flash is put on the gun and a
+   shot starts there and eases onto its true line within its first 170 px. What it hits does not change */
+const tipOf = (p) => (p && p.tip && !p.dead ? [p.x + p.tip[0], p.y + p.tip[1]] : null);
+function ease(b) {
+  if (!b.o0) {
+    const q = tipOf(b.p),
+      [mx, my] = b.p ? muzzle(b.p) : [0, 0],
+      near = q && Math.hypot(b.x - mx, b.y - my) < 120;
+    b.o0 = near ? [q[0] - mx, q[1] - my, b.x, b.y] : [0, 0, b.x, b.y];
+  }
+  const u = Math.max(0, 1 - Math.hypot(b.x - b.o0[2], b.y - b.o0[3]) / 170);
+  return [b.o0[0] * u, b.o0[1] * u];
+}
 function events() {
   for (const e of G.ev) {
+    if ((e.k === 'smg' || e.k === 'shot' || e.k === 'crack') && !e.b && e.p?.tip) [e.x, e.y] = tipOf(e.p) || [e.x, e.y];
     const mine = isMe(e.p),
       x = e.x;
     switch (e.k) {
@@ -622,8 +636,8 @@ function events() {
         fx({ k: 'f', x, y: e.y, a: e.a, l: 0.05, r: rnd(26, 38), v: (Math.random() * 2) | 0 });
         if (SHELL.length < 40)
           SHELL.push({
-            x: x - Math.cos(e.a) * 22,
-            y: e.y - 6,
+            x: x - Math.cos(e.a) * 40,
+            y: e.y - Math.sin(e.a) * 40 + 4,
             vx: -Math.cos(e.a) * rnd(60, 140),
             vy: rnd(-230, -120),
             t: 0,
@@ -1003,7 +1017,8 @@ function events() {
         break;
       case 'mp':
         if (G.state !== 'demo') {
-          SAY.push({ a: 'Match point', m: e.team ? 'red team' : 'blue team', c: TL[e.team], t: 0 });
+          const who = e.team ? 'Red team' : 'Blue team';
+          SAY.push(Object.assign({ c: TL[e.team], t: 0 }, G.mode === 'koth' ? { a: who, m: '10 points left' } : { a: 'Match point', m: who.toLowerCase() }));
           snd('say', 0.7, undefined, 1.2);
         }
         break;
@@ -1218,6 +1233,10 @@ function up(e) {
     if (aimed(m) && backOut(t)) return;
     const dx = t.x - t.x0,
       dy = t.y - t.y0;
+    if (kit(m, 1) === 'hook' && !hookOut(t)) {
+      hookTip = performance.now();
+      return;
+    }
     special(m, Math.hypot(dx, dy) > 12 * U ? Math.atan2(dy, dx) : null);
   }
   if (m && t.k === 'A' && backOut(t)) unload(m);
@@ -1292,6 +1311,13 @@ function backOut(t) {
   if (d > b[2] + 3 * U && Math.hypot(t.x - t.x0, t.y - t.y0) > 20 * U) t.out = true;
   return !!t.out && d < b[2] - 1 * U;
 }
+/* the hook is slow and precious, so a tap must not throw it: it only goes when the thumb has been pulled out of the button and is
+   let go out there. Let go inside, whatever came before, and nothing happens. Every other special still fires on a tap */
+let hookTip = 0;
+function hookOut(t) {
+  const b = btn().S;
+  return Math.hypot(t.x - b[0], t.y - b[1]) >= b[2] && Math.hypot(t.x - t.x0, t.y - t.y0) > 14 * U;
+}
 function readInput() {
   const m = me();
   if (!m) {
@@ -1322,7 +1348,7 @@ function readInput() {
       t.far = far;
       n.relAim = far ? aimA : null;
     }
-    if (t.k === 'S' && aimed(m) && !backOut(t) && far)
+    if (t.k === 'S' && aimed(m) && !backOut(t) && far && (kit(m, 1) !== 'hook' || hookOut(t)))
       n.abilAim = Math.atan2(dy, dx);
   }
   if (mouse && !m.touch) {
@@ -1496,6 +1522,7 @@ function arc(c, m, a, ab) {
       const s = seg(sx, sy, x2, y2, r.x, r.y, r.w, r.h);
       if (s < t) t = s;
     }
+    const tp = tipOf(m) || [sx, sy];
     let hit = false;
     for (let q = 0; q < t && !hit; q += 0.02) if (onFoe(m, lerp(sx, x2, q), lerp(sy, y2, q))) hit = true;
     const col = hit ? '#ff4a38' : full ? '#fff' : ab ? '#ffb35c' : '#7fe6ff',
@@ -1509,7 +1536,8 @@ function arc(c, m, a, ab) {
       c.strokeStyle = s;
       c.lineWidth = w;
       c.beginPath();
-      c.moveTo(sx, sy);
+      c.moveTo(tp[0], tp[1]);
+      if (t > 0.45) c.lineTo(lerp(sx, x2, 0.4), lerp(sy, y2, 0.4));
       c.lineTo(ex, ey);
       c.stroke();
     }
@@ -1570,6 +1598,13 @@ function arc(c, m, a, ab) {
   const col = hit ? '#ff4a38' : ab ? '#ffb35c' : m.ch >= 1 ? '#fff' : '#9fe8ff',
     N = dots.length;
   if (!N) return;
+  /* starts at the end of the gun and eases onto the true path, like the shot itself (see ease) */
+  const tp = tipOf(m) || [sx, sy];
+  for (const d of dots) {
+    const u = Math.max(0, 1 - Math.hypot(d[0] - sx, d[1] - sy) / 170);
+    d[0] += (tp[0] - sx) * u;
+    d[1] += (tp[1] - sy) * u;
+  }
   c.lineCap = 'round';
   for (const [w, s, al] of [
     [4.6, '#0b1417', 0.5],
@@ -1578,7 +1613,7 @@ function arc(c, m, a, ab) {
     c.lineWidth = w;
     c.strokeStyle = s;
     for (let i = 0; i < N; i++) {
-      const p = i ? dots[i - 1] : [sx, sy];
+      const p = i ? dots[i - 1] : tp;
       c.globalAlpha = al * (hit ? 1 : 1 - (0.75 * i) / 48);
       c.beginPath();
       c.moveTo(p[0], p[1]);
@@ -2023,7 +2058,7 @@ function frame(dt) {
       }
     }
     if (!C(p).auto && p.ch > 0.15) {
-      const [mx, my] = muzzle(p);
+      const [mx, my] = tipOf(p) || muzzle(p);
       GS(c, p.ch >= 1 ? 'w' : 'o', mx, my, 12 + p.ch * 20, 0.9);
     }
     c.globalCompositeOperation = 'source-over';
@@ -2036,19 +2071,19 @@ function frame(dt) {
   }
   /* shots */
   for (const b of G.B) {
-    if (b.t > 5 && b.t !== 9) {
-      thrown(c, b, t);
-      continue;
-    }
+    const off = ease(b);
     if (b.t > 4) {
-      bolt(c, b, t);
+      c.save();
+      c.translate(off[0], off[1]);
+      (b.t > 5 && b.t !== 9 ? thrown : bolt)(c, b, t);
+      c.restore();
       continue;
     }
     const a = Math.atan2(b.vy, b.vx),
       bg = b.t === 2 || b.t === 4,
       pu = b.t === 3;
     c.save();
-    c.translate(b.x, b.y);
+    c.translate(b.x + off[0], b.y + off[1]);
     c.rotate(a);
     c.globalCompositeOperation = 'lighter';
     if (b.t === 0) {
@@ -2478,7 +2513,7 @@ function hud(c, dt) {
           c.globalAlpha = p.dead ? 0.25 : 1;
           c.translate(x - 1 * U, y + 3 * U);
           c.scale(d < 0 ? U : -U, U);
-          sp(c, LOOK(p), 'head', -1, 1.5, 0, false, 1.42);
+          face(c, LOOK(p), 0, -3, 38);
           c.restore();
           c.strokeStyle = p === m ? '#7be04f' : TC[q];
           c.lineWidth = 2 * U;
@@ -2645,7 +2680,7 @@ function hud(c, dt) {
       c.clip();
       c.translate(x + w - 24 * U, y + 38 * U);
       c.scale(-U, U);
-      sp(c, LOOK(m.by), 'head', 0, m.by.cls === 2 ? 6 : 3, 0, false, m.by.cls === 2 ? 1.7 : 2.1);
+      face(c, LOOK(m.by), 0, -6, 64);
       c.restore();
       txt(c, 'Killed by ' + m.by.name, x + 12 * U, y + 22 * U, 17 * U, '#fff', 'left', F1, 0);
       for (let i = 0; i < 4; i++) icon(c, KIT[m.by.cls][i][m.by.load[m.by.cls][i]][0], x + (26 + i * 38) * U, y + 44 * U, 14 * U);
@@ -2674,7 +2709,7 @@ function hud(c, dt) {
       c.clip();
       c.translate(x, y);
       c.scale(U, U);
-      sp(c, q * 2 + m.team, 'head', -2, q === 2 ? 5 : 3, 0, false, q === 2 ? 1.7 : 2.2);
+      face(c, q * 2 + m.team, 0, 0, 58);
       c.restore();
       c.lineWidth = (m.next === q ? 4 : 1.5) * U;
       c.strokeStyle = m.next === q ? '#fff' : '#ffffff60';
@@ -2757,7 +2792,7 @@ function versus(c, mx) {
       c.clip();
       c.translate(px, py + 2 * U);
       c.scale(d < 0 ? U : -U, U);
-      sp(c, LOOK(p), 'head', -1, 2.5, 0, false, 2.25);
+      face(c, LOOK(p), 0, -2, 56);
       c.restore();
       const al = d < 0 ? 'right' : 'left',
         tx = px + d * 36 * U;
@@ -2880,6 +2915,7 @@ function slots(c, m) {
     c.globalAlpha = 1;
   }
   icon(c, k, ...b.S, m.cd > 0 && !bc);
+  if (hookTip && k === 'hook' && performance.now() - hookTip < 1100) txt(c, 'Drag to aim', b.S[0], b.S[1] - b.S[2] - 9 * U, 17 * U, '#ffd9a0');
   if (!bc) cool(c, b.S, m.cd / ACD[k], m.cd);
   const pf = m.orb / need(m),
     full = pf >= 1,
@@ -3108,7 +3144,6 @@ function go() {
   LOADS = G.me.load;
   if (NET.role === 'host') hostBegin();
   versus.n++;
-  warm();
   cam.x = G.me.x;
   cam.y = G.me.y - 60;
   show('play');
@@ -3232,33 +3267,29 @@ function big(k, i) {
   const c = k.getContext('2d');
   c.setTransform(d, 0, 0, d, 0, 0);
   c.clearRect(0, 0, w, h);
-  const z = Math.min(h / 98, w / (CLS[i].big ? 90 : 84)),
-    X = w * (CLS[i].big ? 0.36 : i === 5 ? 0.3 : 0.4);
+  /* the big picture of the chosen merc, standing and breathing */
+  const H = IMG['h' + i],
+    q = AT['h' + i],
+    z = Math.min((h - 74) / (-q[1] + 2), (w - 6) / q[2]),
+    X = (w - q[2] * z) / 2 - q[0] * z,
+    br = 1 + 0.004 * Math.sin(T0 * 2.1);
   c.globalAlpha = 0.55;
   c.fillStyle = '#04090c';
   c.beginPath();
-  c.ellipse(X, h - 7, w * 0.32, 7, 0, 0, 7);
+  c.ellipse(X, h - 7, 26 * z, 4 * z, 0, 0, 7);
   c.fill();
   c.globalAlpha = 1;
-  c.save();
-  c.translate(X, h - 7);
-  c.scale(z, z);
-  const m = demoM[i];
-  anim(m, 1 / 60);
-  m.br += 0.25;
-  m.ch = i === 1 ? 0.5 + 0.5 * Math.sin(T0 * 1.4) : 0;
-  drawMerc(c, m, i * 2, T0);
-  c.restore();
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(H, X + q[0] * z, h - 7 + q[1] * z * br, q[2] * z, q[3] * z * br);
 }
 function drawCards() {
   big($('hero'), merc);
   cards.forEach((b, i) => {
     const k = b.firstElementChild;
-    if (k.done || !IMG.m0) return;
-    k.width = k.height = 120;
+    if (k.done || !IMG.heads) return;
+    k.width = k.height = 160;
     const c = k.getContext('2d');
-    c.scale(120 / 40, 120 / 40);
-    sp(c, i * 2, 'head', i === 2 ? 19 : 18, i === 2 ? 25 : 22, 0, false, i === 2 ? 1.28 : 1.75);
+    face(c, i * 2, 80, 80, 160);
     k.done = 1;
   });
 }
@@ -3313,14 +3344,63 @@ function sharp(raw) {
     avg = 16.7;
   }
 }
+/* the rules run 60 steps a second, but many phones draw 90 or 120 pictures a second. Between two steps everybody and every shot is drawn a
+   little further along its way, so fast screens get real in-between pictures. Only for the drawing: the true places are put back at once.
+   On a 60 Hz screen there is nothing in between and nothing changes */
+const LEAD = [];
+function mark() {
+  for (const p of G.P) ((p.lx = p.x), (p.ly = p.y));
+  for (const b of G.B) ((b.lx = b.x), (b.ly = b.y));
+}
+function lead(k) {
+  LEAD.length = 0;
+  if (k < 0.05) return;
+  for (const [L, far] of [
+    [G.P, 28],
+    [G.B, 110],
+  ])
+    for (const o of L) {
+      const dx = (o.x - o.lx) * k;
+      let dy = (o.y - o.ly) * k;
+      if (o.dead || !(Math.abs(dx) + Math.abs(dy) < far)) continue;
+      if (L === G.P && dy > 0) for (const q of R) if (o.x > q.x && o.x < q.x + q.w && q.y >= o.y && q.y < o.y + dy) dy = q.y - o.y;
+      LEAD.push(o, o.x, o.y);
+      o.x += dx;
+      o.y += dy;
+    }
+}
+function unlead() {
+  for (let i = 0; i < LEAD.length; i += 3) {
+    LEAD[i].x = LEAD[i + 1];
+    LEAD[i].y = LEAD[i + 2];
+  }
+}
+/* the screen's own rhythm, so a tiny wobble in the clock never shows as a jerk */
+let fa = 16.667,
+  BEAT = 16.667;
+function beat(raw) {
+  if (raw < 40) fa += (raw - fa) * 0.03;
+  BEAT = 16.667;
+  for (const q of [6.944, 8.333, 11.111]) if (Math.abs(fa - q) < q * 0.09) BEAT = q;
+  const st = Math.max(1, Math.round(raw / BEAT));
+  return Math.abs(raw - st * BEAT) < BEAT * 0.21 ? st * BEAT : raw;
+}
+/* every merc sheet is handed to the graphics chip in the menu, one at a time, so the first fight does not stutter */
+const TOGPU = [];
+function warmUp() {
+  const k = TOGPU.pop();
+  if (!k || !IMG[k]) return;
+  X.globalAlpha = 0.01;
+  X.drawImage(IMG[k], 0, 0, 2, 2);
+  X.globalAlpha = 1;
+}
 function loop(now) {
   requestAnimationFrame(loop);
   let raw = Math.min(120, now - last);
   last = now;
   if (document.hidden) return;
   sharp(raw);
-  const st = Math.max(1, Math.round(raw / 16.667));
-  if (Math.abs(raw - st * 16.667) < 3.4) raw = st * 16.667;
+  raw = beat(raw);
   const dt = raw / 1000;
   T0 += dt;
   readInput();
@@ -3335,7 +3415,8 @@ function loop(now) {
   if (halt && !NET.role) sp = 0;
   acc += sp;
   let n = 0;
-  while (acc >= 1 / 60 - 1e-6 && n++ < 8) {
+  while (acc >= 1 / 60 - 1e-4 && n++ < 8) {
+    mark();
     if (G.cl) guestTick(1 / 60);
     else tick(1 / 60);
     acc -= 1 / 60;
@@ -3345,8 +3426,11 @@ function loop(now) {
     hostSend();
   }
   events();
+  lead(clamp(acc * 60, 0, 1));
   follow(dt);
   frame(dt);
+  unlead();
+  if (TOGPU.length) warmUp();
   if ($('menu').classList.contains('on')) drawCards();
 }
 addEventListener(
@@ -4089,7 +4173,6 @@ function guestBegin(M, S, seat) {
   G.me.ep = -1;
   NET.c = { dn: 0, an: 0, sn: 0, se: 0, pw: 0 };
   G.state = 'play';
-  warm();
   G.me.touch = coarse ? true : G.me.touch;
   show('play');
   music('fight');
@@ -4585,6 +4668,7 @@ try {
 } catch (e) {}
 async function boot0() {
   await prep();
+  TOGPU.push('heads', ...Array.from({ length: 12 }, (_, i) => 'm' + i));
   setM(mode);
   netInit();
   merc = clamp(merc | 0, 0, NC - 1);

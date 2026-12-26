@@ -33,16 +33,6 @@ wp('far',out,88);mid=fog(load('out/mid.raw'),.44,.80,1.0);wp('mid',mid,88)
 A=load('out/arena.raw').astype(np.float32);A[...,:3]=np.clip((A[...,:3]-128)*1.08+124,0,255);T=A.shape[1]//10
 for k in range(10):wp(f'a{k}',A[:,k*T:(k+1)*T],90)
 for n in('furn','rotor','ring'):wp(n,load(f'out/{n}.raw'),84)
-# mercs: one atlas per character and team, weapon included
-AT={}
-for i in range(12):
-    L=i//2;nm=['head','torso','uarm','farm','thigh','shin'];ims=[load(f'out/{p}_{i}.raw') for p in nm]
-    if L==0:nm+=['g0','g1','g2','g3'];ims+=[load(f'out/gun{k}_{i%2}.raw') for k in range(4)]
-    else:nm.append('w');ims.append(load(f'out/w{L}_{i%2}.raw'))
-    x=0;Hh=max(q.shape[0] for q in ims);cv=np.zeros((Hh,sum(q.shape[1]+4 for q in ims),4),np.uint8)
-    for p,q in zip(nm,ims):cv[:q.shape[0],x:x+q.shape[1]]=q;AT[f'{p}_{i}']=[x,0,q.shape[1],q.shape[0]];x+=q.shape[1]+4
-    wp(f'm{i}',cv,84)
-json.dump(AT,open('atlas.json','w'));print('atlas',len(AT))
 prev=sky[:700,:1600].copy()
 for im,yy in((out,150),(mid,-60)):
     i=im[:, :1600];y0=yy;h=min(700-max(y0,0),i.shape[0]+min(y0,0));s=i[max(-y0,0):max(-y0,0)+h];a=s[...,3:]/255;t=max(y0,0);prev[t:t+h]=prev[t:t+h]*(1-a)+s[...,:3]*a

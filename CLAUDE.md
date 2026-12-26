@@ -17,7 +17,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 - Not chaotic, not too fast. Challenging but manageable. Slow, long strides, no fast little legs.
 - **No auto-aim.** The shot goes where the thumb points.
 - Big buttons with clear gaps. A press on jump must never shoot. Jump and shoot are on the right, arrows on the left.
-- An aimed special (hook, rocket and so on), and the bow, rifle and shotgun, can be called off: thumb back inside the button's circle, let go (`backOut` in `game.js`). No cross or text for it, he does not want that. A plain tap still fires straight ahead.
+- An aimed special (hook, rocket and so on), and the bow, rifle and shotgun, can be called off: thumb back inside the button's circle, let go (`backOut` in `game.js`). No cross or text for it, he does not want that. A plain tap still fires straight ahead, **except the hook**: it is slow and precious, so it only goes when the thumb is let go outside its button (`hookOut`). A tap shows "Drag to aim" and costs nothing.
 - All mercs heal once they stop fighting for 3 seconds.
 - The mercs are even with each other, but each is strong in his own area.
 - Everything unlocked, no paying to win. Fight noises are fine. The painted red barrels are only decoration, and that is fine.
@@ -27,17 +27,18 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 
 ## Where things are
 - `dev/src/rules.js` the game itself, 60 steps a second, no drawing: mercs (`CLS`), perks (`PERK`), abilities (`ABIL`), sentries (`SENT`, `SHPS`), orb powers (`POW`), arena (`R`, `PICK`), damage, bots (`bot`, `BE` how well each merc is played, `SK` skill per difficulty), `tick`. Runs in node, so tests are fast.
-- `dev/src/game.js` everything you see and touch: `frame` draws, `events` turns rule events into sounds and effects, `arc` is the aim preview, `hud`, `pads` and `slots` are the buttons, `readInput` the thumbs, `netInit` to `guestSend` online play, `netUI` the "Play together" screen, `sharp` lowers sharpness on slow phones, `loop` runs it all.
-- `dev/src/art.js` the mercs' skeleton animation (`anim`, `drawMerc`) and all icons (`icon0`).
+- `dev/src/game.js` everything you see and touch: `frame` draws, `events` turns rule events into sounds and effects, `arc` is the aim preview, `hud`, `pads` and `slots` are the buttons, `readInput` the thumbs, `netInit` to `guestSend` online play, `netUI` the "Play together" screen, `sharp` lowers sharpness on slow phones, `loop` runs it all. `lead` draws real in-between pictures on 90 and 120 Hz screens, `beat` evens out the clock, `warmUp` hands the merc sheets to the graphics chip in the menu. He wants it smooth as butter: check `smooth.py` after touching any of this.
+- `dev/src/art.js` draws the mercs (`anim` = springs and timing, `drawMerc` = picks a picture for the legs and one for the upper body) and all icons (`icon0`). `tipOf` in `game.js` is where the gun ends in the picture: flashes and shots start there, the rules don't know about it.
 - `dev/src/link.js` connects phones by a link. It gives the game a "room": `presence` (your state, sent whole), `onPeers`, `join`. First straight from phone to phone (WebRTC). Backup: two free public MQTT relays, encrypted with a key made from the code in the link. Those are test services without guarantees, fine for a few friends only.
 - `dev/src/page.html` menu, styles, texts.
-- `dev/art/` C programs that draw the pictures (`arena.c`, `mercs.c`, `bg.c`, `barrel.c`), `bake.py` packs them into `img/`. `sh dev/art/make.sh` (its first lines say how). `graf.raw.gz` is the graffiti on the walls, one grey byte per pixel, 3660 x 1100. **If you move a platform in `rules.js` (`R`), move it in `arena.c` too**, or the picture and the ground no longer match.
+- `dev/art3d/` the six mercs as 3D models (Python with Blender's `bpy`). `get.sh` once, then `make.sh NAME`: renders 62 to 104 small pictures per merc into `fr/`, `loose.py` proves nothing floats next to a body (he found a floating hand once: never again), `red.py` makes the red team out of the blue pictures, `pack.py` packs `img/m0..m11` (merc * 2 + team), `h0..h5` (big, for the menu), `heads` (portraits) and `dev/art/atlas.json`. Who is who: `six.py` (clothes, weapons, hair of five), `samo2.py` (Samodiva), `pose.py` (how they stand, run and hold), `frames.py` (which pictures). **He approved every one of the six by eye: don't change their looks unless he asks.** Free base figures, see `LICENSES.txt`; keep that file.
+- `dev/art/` C programs that draw the arena (`arena.c`, `bg.c`, `barrel.c`), `bake.py` packs them into `img/`. `sh dev/art/make.sh` (its first lines say how). `graf.raw.gz` is the graffiti on the walls, one grey byte per pixel, 3660 x 1100. **If you move a platform in `rules.js` (`R`), move it in `arena.c` too**, or the picture and the ground no longer match.
 - `dev/sound/` `effects.py` and `music.py` make all sound. `offsets.json` says where each effect sits in `snd/fx.mp3`.
 
 ## Numbers worth knowing
 - Distances in px of the world: 3660 wide, floors 120 apart. Run 222 px/s, jump 616 px/s up (148 px high), gravity 1283, faster fall after a jump, floaty after the second one. Dash 180 px.
 - Health 625 (sniper) to 1688 (flamethrower). Full arrow 250, full sniper shot 375, shotgun blast 213, minigun 13 a bullet at 20 a second.
-- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes. Respawn 8 s, 3 s protected.
+- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes, with a call at 10 points left. Respawn 8 s, 3 s protected.
 - A sentry lasts 30 s. Orb powers cost 30 or 35. A kill drops 3 orbs or more.
 - Shots pass the thin platforms, only solid ground stops them.
 
@@ -59,6 +60,8 @@ In `dev/test`, fast, need only node:
 
 In `dev/test/phone`, a real browser (python playwright, Chrome; for `link.py` run `npm install` in `dev/test` once):
 - `python3 link.py rtc`, `relay`, `one`, and `python3 link.py rtc away` two phones by link, drop-outs, switching apps
+- `python3 ../../art3d/loose.py` (needs the `fr` folder) looks for loose pieces in the mercs' pictures
+- `python3 smooth.py` even movement at 60, 90 and 120 Hz, must say problems 0
 - `python3 look.py` pictures of the menu and every ability. Look at them.
 - `python3 ending.py` the last minute, the countdown and a level ending, alone and on two phones
 - `python3 cancel.py` calling off a special: every ability, on three screen sizes
