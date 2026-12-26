@@ -5,12 +5,14 @@ from red import red
 H_=os.path.dirname(os.path.abspath(__file__));os.chdir(H_);OUT=H_+'/../../img/';AF=H_+'/../art/atlas.json'
 N=['borsuk','yastreb','kuker','panela','iskra','samodiva'];K=4.35/(420/27.)*1.0
 G={'samodiva':(1.02,1.10),'kuker':(.68,1.2),'borsuk':(.70,1.18)}
+# in the match: a bit deeper than in the menu, about as dark as the first mercs were, so they stand out from the pale fog
+GM=dict(borsuk=(.76,1.14),yastreb=(.80,1.14),kuker=(.75,1.16),panela=(.86,1.10),iskra=(1.0,1.04),samodiva=(1.12,1.05))
 def rd(f,n,g=None,t=0):
     a=cv2.imread(f,-1);a=red(a,'/L_' in f,.42 if 'head' in f else .36 if n=='panela' else .26,211 if n=='panela' else 228) if t else a;ga,gn=g or G.get(n,(.72,1.18));al=a[...,3].astype(np.float32)/255;c=a[...,:3].astype(np.float32)/255
     c=np.clip(c**ga*gn,0,1);c=1-(1-c)*1. ;m=c.mean(2,keepdims=True);c=np.clip(m+(c-m)*1.1,0,1)
     a[...,:3]=(c*255).astype(np.uint8);return a
 def edge(a,keep=None,w=5):
-    al=a[...,3].astype(np.float32)/255;d=cv2.GaussianBlur(cv2.dilate(al,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(w,w))),(3,3),0)*.8
+    al=a[...,3].astype(np.float32)/255;d=cv2.GaussianBlur(cv2.dilate(al,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(w,w))),(3,3),0)*.92
     if keep is not None:  # no line across the waist, where the two pictures meet
         yy,xx=np.mgrid[:a.shape[0],:a.shape[1]];d*=np.clip((np.hypot((xx-keep[0])*.8,yy-keep[1]-8)-34)/14,0,1)
     o=al+(d*(1-al));c=a[...,:3].astype(np.float32)*al[...,None]+np.float32((26,20,14))*(d*(1-al))[...,None];r=np.zeros_like(a);r[...,3]=(np.clip(o,0,1)*255).astype(np.uint8);r[...,:3]=np.clip(c/np.maximum(o,1e-3)[...,None],0,255).astype(np.uint8);return r
@@ -23,8 +25,8 @@ for i,n in enumerate(N):
             continue
         J=json.load(open(d+'j.json'));fr=[]
         for q in J:
-            if q in('head','hero'):continue
-            a=edge(rd(d+q+'.png',n,None,t),J[q]['root'] if q[0]=='U' else None);ys,xs=np.where(a[...,3]>5);x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1;x0-=2;y0-=2;p=np.zeros((int(np.ceil((y1-y0+4)*SC)),int(np.ceil((x1-x0+4)*SC)),4),np.uint8);hh,ww=round(p.shape[0]/SC),round(p.shape[1]/SC);b=np.zeros((hh,ww,4),np.float32);cut=a[max(y0,0):y0+hh,max(x0,0):x0+ww].astype(np.float32);cut[...,:3]*=cut[...,3:]/255;oy,ox=max(-y0,0),max(-x0,0);cut=cut[:hh-oy,:ww-ox];b[oy:oy+cut.shape[0],ox:ox+cut.shape[1]]=cut;b=cv2.resize(b,(p.shape[1],p.shape[0]),interpolation=cv2.INTER_AREA);b[...,:3]=b[...,:3]/np.maximum(b[...,3:]/255,1e-3);p[:]=np.clip(b,0,255);fr.append([q,p,x0,y0,J[q]])
+            if q in('head','hero','L_up','L_down','L_kick','L_tuck') or (t and q[0]=='L'):continue  # the legs are shared by both teams
+            a=edge(rd(d+q+'.png',n,GM[n],t),J[q]['root'] if q[0]=='U' else None);ys,xs=np.where(a[...,3]>5);x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1;x0-=2;y0-=2;p=np.zeros((int(np.ceil((y1-y0+4)*SC)),int(np.ceil((x1-x0+4)*SC)),4),np.uint8);hh,ww=round(p.shape[0]/SC),round(p.shape[1]/SC);b=np.zeros((hh,ww,4),np.float32);cut=a[max(y0,0):y0+hh,max(x0,0):x0+ww].astype(np.float32);cut[...,:3]*=cut[...,3:]/255;oy,ox=max(-y0,0),max(-x0,0);cut=cut[:hh-oy,:ww-ox];b[oy:oy+cut.shape[0],ox:ox+cut.shape[1]]=cut;b=cv2.resize(b,(p.shape[1],p.shape[0]),interpolation=cv2.INTER_AREA);b[...,:3]=b[...,:3]/np.maximum(b[...,3:]/255,1e-3);p[:]=np.clip(b,0,255);fr.append([q,p,x0,y0,J[q]])
         fr.sort(key=lambda f:-f[1].shape[0]);W=1024;x=y=h=0;pos=[]
         for f in fr:
             s=f[1].shape

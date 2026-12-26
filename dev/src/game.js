@@ -613,16 +613,17 @@ const spark = (x, y, a, n, col, v = 300, w = 1.8) => {
 };
 const isMe = (p) => p && p === G.me;
 /* where the end of the gun is in the picture. The rules shoot from a slightly different spot, so the flash is put on the gun and a
-   shot starts there and eases onto its true line within its first 170 px. What it hits does not change */
+   shot starts there and flies dead straight to where it really goes. What it hits does not change */
 const tipOf = (p) => (p && p.tip && !p.dead ? [p.x + p.tip[0], p.y + p.tip[1]] : null);
+const STRAIGHT = 560;
 function ease(b) {
   if (!b.o0) {
     const q = tipOf(b.p),
       [mx, my] = b.p ? muzzle(b.p) : [0, 0],
-      near = q && Math.hypot(b.x - mx, b.y - my) < 120;
+      near = q && Math.hypot(b.x - mx, b.y - my) < 240;
     b.o0 = near ? [q[0] - mx, q[1] - my, b.x, b.y] : [0, 0, b.x, b.y];
   }
-  const u = Math.max(0, 1 - Math.hypot(b.x - b.o0[2], b.y - b.o0[3]) / 170);
+  const u = Math.max(0, 1 - Math.hypot(b.x - b.o0[2], b.y - b.o0[3]) / STRAIGHT);
   return [b.o0[0] * u, b.o0[1] * u];
 }
 function events() {
@@ -636,8 +637,8 @@ function events() {
         fx({ k: 'f', x, y: e.y, a: e.a, l: 0.05, r: rnd(26, 38), v: (Math.random() * 2) | 0 });
         if (SHELL.length < 40)
           SHELL.push({
-            x: x - Math.cos(e.a) * 40,
-            y: e.y - Math.sin(e.a) * 40 + 4,
+            x: x - Math.cos(e.a) * 30,
+            y: e.y - Math.sin(e.a) * 30 + 4,
             vx: -Math.cos(e.a) * rnd(60, 140),
             vy: rnd(-230, -120),
             t: 0,
@@ -1537,7 +1538,6 @@ function arc(c, m, a, ab) {
       c.lineWidth = w;
       c.beginPath();
       c.moveTo(tp[0], tp[1]);
-      if (t > 0.45) c.lineTo(lerp(sx, x2, 0.4), lerp(sy, y2, 0.4));
       c.lineTo(ex, ey);
       c.stroke();
     }
@@ -1601,7 +1601,7 @@ function arc(c, m, a, ab) {
   /* starts at the end of the gun and eases onto the true path, like the shot itself (see ease) */
   const tp = tipOf(m) || [sx, sy];
   for (const d of dots) {
-    const u = Math.max(0, 1 - Math.hypot(d[0] - sx, d[1] - sy) / 170);
+    const u = Math.max(0, 1 - Math.hypot(d[0] - sx, d[1] - sy) / STRAIGHT);
     d[0] += (tp[0] - sx) * u;
     d[1] += (tp[1] - sy) * u;
   }

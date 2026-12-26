@@ -196,65 +196,90 @@ function anim(p, dt) {
   spr(A, 'hd', clamp(al * 0.46, -0.55, 0.55), 150, 17, dt);
   if (p.th > 0) p.th -= dt;
 }
-/* The mercs are 3D models rendered to pictures (dev/art3d). Legs and upper body are separate pictures, so any step goes with any aim:
-   L_r00..L_r35 one running cycle, L_idle, L_up, L_down, L_kick, L_tuck, and U_00..U_20 the upper body aiming from 80 degrees up to 80 down.
-   Uv_: Borsuk with the barrels turned. Ua_, Ub_, Uc_: Yastreb with the string loose, half drawn, drawn.
-   In the atlas: x, y, w, h in the sheet, then where its corner sits from the feet (legs) or from the hips (upper body), then for legs
+/* The mercs are 3D models rendered to pictures (dev/art3d). Legs and upper body are separate pictures, so any step goes with any aim.
+   They move by the same numbers as the first, hand-jointed mercs did (he said those felt exactly right), so keep these timings:
+   L_r00..35 one running cycle, L_idle, L_b0_/L_b1_ on the way from standing to running, L_c0..3 knees bent after a landing or while
+   shooting, L_d0_/L_d1_ the same on the run, L_a0..6 from shooting up to falling, L_t0..2 tucked for the second jump, L_k0..2 the kick.
+   U_00..20 the upper body aiming from 80 degrees up to 80 down. Uv_ Borsuk with the barrels turned. Ua_ Ud_ Ub_ Ue_ Uc_ Yastreb from loose
+   to fully drawn. Up_ the hand on the pump (Panela) or the bolt (Samodiva). Ut0_ Ut1_ Ut2_ throwing, every third aim only.
+   The legs are the same for both teams and live in the blue sheet only. In the atlas: x, y, w, h in the sheet, then where its corner sits from the feet (legs) or from the hips (upper body), then for legs
    where the hips are, for the upper body where the muzzle is. All in px of the world. Nothing here changes a rule: only drawing */
 const NRUN = 36,
   NAIM = 21,
   A80 = 1.39626,
-  UNM = Array.from({ length: NAIM }, (_, i) => '_' + String(i).padStart(2, '0')),
+  two = (i) => '_' + String(i).padStart(2, '0'),
+  UNM = Array.from({ length: NAIM }, (_, i) => two(i)),
   RNM = Array.from({ length: NRUN }, (_, i) => 'L_r' + String(i).padStart(2, '0')),
+  DRAWN = ['Ua', 'Ud', 'Ub', 'Ue', 'Uc'],
   PXW = 420 / 27 / 4.35 * /*SCALE*/ 0.62;
 function piece(c, L, q) {
   c.drawImage(IMG['m' + L], q[0], q[1], q[2], q[3], q[4], q[5], q[2] / PXW, q[3] / PXW);
 }
 function drawMerc(c, p, L, t) {
   const f = p.face,
+    M = C(p),
     A = p.A || (anim(p, 0.016), p.A),
+    B = L & ~1,
     F = AT['m' + L],
+    G_ = AT['m' + B],
     i = (p.i || 0) * 1.7,
-    W3 = C(p).t,
+    W3 = M.t,
     idle = 1 - Math.max(A.run, A.air),
-    br = Math.sin(t * 2.3 + i);
-  const lk =
-    A.kk > 0.35
-      ? 'L_kick'
-      : A.flip > 0.15 && A.flip < 0.85
-        ? 'L_tuck'
-        : A.air > 0.5
-          ? p.vy < 0
-            ? 'L_up'
-            : 'L_down'
-          : A.run > 0.5
-            ? RNM[((Math.floor((p.ph / 6.2832) * NRUN) % NRUN) + NRUN) % NRUN]
-            : 'L_idle';
-  const lo = F[lk],
-    cr = clamp(A.cr, -4, 11),
-    sq = 1 + cr / lo[7],
-    hx = lo[6],
-    hy = lo[7] + cr + idle * 0.3 * br;
-  /* the upper body leans with the run and swings on a throw, but the picture is chosen so that the gun still points exactly at the aim */
-  let lean = clamp((A.ln * 0.55 + A.fl * 0.15 + (p.stun > 0 ? Math.sin(t * 42) * 0.06 : 0)) * (A.kk > 0.35 ? 0.3 : 1), -0.2, 0.2),
-    toss = 0;
-  if (p.th > 0) {
-    const u = clamp(1 - p.th / (p.tk === 1 ? 0.42 : p.tk === 2 ? 0.4 : 0.36), 0, 1);
-    toss = (p.tk === 1 ? -0.22 : 1) * (u < 0.3 ? -0.2 * (u / 0.3) : lerp(-0.2, 0.26, Math.min(1, (u - 0.3) / 0.25)) * Math.min(1, (1 - u) / 0.4));
+    br = Math.sin(t * 2.3 + i),
+    u = (((p.ph / 6.2832) % 1) + 1) % 1,
+    tuck = A.flip > 0 ? Math.sin(Math.PI * (1 - A.flip)) : 0,
+    st = A.st || 0;
+  /* how far the hips sink, in px: a landing, a shot from standing, breathing */
+  let cr = clamp(A.cr, -5, 13) * 0.93 + idle * (0.5 * br + 3 * st) + tuck * 2.8,
+    lk,
+    low = 0;
+  if (A.kk > 0.18) lk = 'L_k' + (A.kk < 0.5 ? 0 : A.kk < 0.85 ? 1 : 2);
+  else if (tuck > 0.18) lk = 'L_t' + (tuck < 0.5 ? 0 : tuck < 0.85 ? 1 : 2);
+  else if (A.air > 0.45) lk = 'L_a' + clamp(Math.round(3 + (3 * p.vy) / 520), 0, 6);
+  else if (A.run > 0.17) {
+    const s = two(Math.floor(u * 12) % 12),
+      d = cr > 2.4 ? (cr < 7 ? 0 : 1) : -1;
+    if (d >= 0 && A.run > 0.5) {
+      lk = 'L_d' + d + s;
+      low = G_[lk][7] - G_['L_r' + String(Math.floor(u * 12) * 3).padStart(2, '0')][7];
+    } else lk = A.run > 0.83 ? RNM[Math.floor(u * NRUN) % NRUN] : 'L_b' + (A.run > 0.5 ? 1 : 0) + s;
+  } else {
+    const step = G_.L_c0[7] - G_.L_idle[7],
+      d = clamp(Math.round(cr / step), 0, 4);
+    lk = d ? 'L_c' + (d - 1) : 'L_idle';
+    low = d * step;
   }
-  const al = A.al ?? 0,
-    k = clamp(Math.round(((clamp(al - lean, -A80, A80) + A80) / (2 * A80)) * (NAIM - 1)), 0, NAIM - 1),
-    kick = W3 === 'shot' || W3 === 'rifle' ? 0.03 : W3 === 'bow' ? 0.015 : 0.004,
-    rot = al - (k / (NAIM - 1)) * 2 * A80 + A80 + toss - A.rc * kick * 0.35,
-    set =
-      W3 === 'bow'
-        ? p.ch > 0.66 ? 'Uc' : p.ch > 0.12 || (p.ch <= 0 && p.wcd <= 0.2) ? 'Ub' : 'Ua'
-        : W3 === 'gun' && ((((p.br || 0) * 1.6) | 0) & 1)
-          ? 'Uv'
-          : 'U',
-    hi = F[set + UNM[k]],
-    ux = hx - Math.cos(al) * A.rc * 0.8,
-    uy = hy - Math.sin(al) * A.rc * 0.8,
+  const lo = G_[lk],
+    rest = clamp(cr - low, -6, 12),
+    sq = 1 + rest / lo[7],
+    hx = lo[6] + idle * Math.sin(t * 0.9 + i) * 0.7 - A.fl * 1.2,
+    hy = lo[7] + rest;
+  /* the body leans, springs and flinches, and the picture is chosen so that the gun still points exactly at the aim */
+  const stun = p.stun > 0 ? Math.sin(t * 42) * 0.06 : 0,
+    lean = clamp(A.ln - A.kk * 0.2 + A.fl * 0.17 + stun + idle * 0.012 * br - A.rc * 0.012 + A.run * 0.02 * Math.sin(p.ph * 2 + 0.6), -0.34, 0.34),
+    al = A.al ?? 0,
+    aim = al - A.rc * (W3 === 'shot' || W3 === 'rifle' ? 0.055 : W3 === 'bow' ? 0.03 : 0.012);
+  let set = 'U',
+    n = 1;
+  if (p.th > 0 && F.Ut0_00) {
+    const v = clamp(1 - p.th / (p.tk === 1 ? 0.42 : p.tk === 2 ? 0.4 : 0.36), 0, 1);
+    if (v < 0.86) ((set = 'Ut' + (p.tk === 1 ? (v < 0.2 ? 2 : 1) : p.tk === 2 ? (v < 0.14 ? 1 : 2) : v < 0.3 ? 0 : v < 0.52 ? 1 : 2)), (n = 3));
+  }
+  if (n === 1) {
+    if (W3 === 'bow') set = DRAWN[p.ch > 0 ? clamp(Math.round(p.ch * 4), 0, 4) : p.wcd > 0.35 ? 0 : 1];
+    else if (W3 === 'gun') set = (((p.br || 0) * 1.6) | 0) & 1 ? 'Uv' : 'U';
+    else if (W3 === 'shot') {
+      const w = M.rate - p.wcd;
+      if (w > 0.31 && w < 0.56) set = 'Up';
+    } else if (W3 === 'rifle' && p.wcd > 0.25 && p.wcd < 0.5) set = 'Up';
+  }
+  const pick = (x) => clamp(Math.round(((clamp(x, -A80, A80) + A80) / (2 * A80)) * ((NAIM - 1) / n)) * n, 0, NAIM - 1);
+  const k = n === 3 ? Math.min(18, pick(aim - lean)) : pick(aim - lean),
+    rot = aim - ((k / (NAIM - 1)) * 2 * A80 - A80),
+    hi = F[set + UNM[k]] || F['U' + UNM[k]],
+    back = A.rc * (M.big ? 0.75 : 0.85),
+    ux = hx - Math.cos(al) * back,
+    uy = hy - Math.sin(al) * back,
     cs = Math.cos(rot),
     sn = Math.sin(rot);
   /* where the muzzle really is on the screen, from the feet */
@@ -263,7 +288,7 @@ function drawMerc(c, p, L, t) {
   c.scale(f, 1);
   c.save();
   c.scale(1, sq);
-  piece(c, L, lo);
+  piece(c, B, lo);
   c.restore();
   c.translate(ux, uy);
   c.rotate(rot);

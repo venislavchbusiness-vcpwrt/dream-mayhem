@@ -18,9 +18,9 @@ def ankle(h, sd, r, e0, ground):
     """turns the foot, but never further than a real ankle goes: the angle between shin and sole stays natural. r: toes down"""
     kn, an = h.pb('lowerleg01.' + sd).head, h.pb('foot.' + sd).head; sa = math.atan2(an.z - kn.z, kn.y - an.y); sa -= 2 * math.pi if sa > .3 else 0; A = math.degrees(-r - sa)
     A = min(max(A, 70), 135) if ground else min(max(.45 * A + .55 * 108, 88), 128); r = -(sa + math.radians(A)); e = e0 - r; h.aim('foot.' + sd, (-.42 * math.cos(e) if sd == 'R' else -.18 * math.cos(e), -math.cos(e), math.sin(e)))
-def pose(h, W, ph=None, air=None, pitch=0., spin=0., draw=1., rc=0.):
+def pose(h, W, ph=None, air=None, pitch=0., spin=0., draw=1., rc=0., act={}):
     for p in h.rig.pose.bones: p.matrix_basis = Matrix()
-    upd(); K = W['kind']; run = ph is not None; k = h.J['root____head'][2] / 10.54; bob = (-.95 + .40 * math.cos(ph * 4 * math.pi - 2.14) if run else W.get('bob', -.55)) * k; sw = math.sin(ph * 2 * math.pi) if run else 0; tw = W.get('tw', dict(hip=.86, shoulder=.80, bow=1.40)[K]); cp, sp_ = math.cos(pitch), math.sin(pitch); f = Vector((0, -cp, sp_)); up_ = Vector((0, sp_, cp)); turn = h.turn
+    upd(); K = W['kind']; run = ph is not None; k = h.J['root____head'][2] / 10.54; bob = (W.get('bob', -.55) - (.26 + .51 * math.cos(ph * 4 * math.pi - 2.14) if run else 0)) * k; sw = math.sin(ph * 2 * math.pi) if run else 0; tw = W.get('tw', dict(hip=.86, shoulder=.80, bow=1.40)[K]); cp, sp_ = math.cos(pitch), math.sin(pitch); f = Vector((0, -cp, sp_)); up_ = Vector((0, sp_, cp)); turn = h.turn
     h.move('root', (0, 0, bob)); turn('root', Z, -tw * .5 + .14 * sw); turn('root', X_, .12 if run else .02); turn('spine04', Z, -tw * .25 - .12 * sw); turn('spine03', Z, -tw * .25 - .06 * sw); turn('spine04', X_, .06 - pitch * .25); turn('spine02', X_, .04 - pitch * .25); turn('neck01', Z, tw * .42 + .04 * sw); turn('neck03', Z, tw * .42); turn('head', X_, -.35 * pitch - (.12 if run else 0))
     if K == 'shoulder': turn('neck01', X_, .16); turn('head', X_, -.08); turn('head', Vector((0, 1, 0)), -.10)
     hm = h.pb('head').matrix @ h.rig.data.bones['head'].matrix_local.inverted(); eye_ = hm @ Vector((-.5 * h.s, h.E.y, h.E.z)); jaw = hm @ Vector((-.62 * h.s, h.E.y + .30 * h.s, h.E.z - 2.05 * h.s)); fz = h.rig.data.bones['foot.R'].head_local.z
@@ -43,7 +43,7 @@ def pose(h, W, ph=None, air=None, pitch=0., spin=0., draw=1., rc=0.):
     elif K == 'shoulder':
         bz = eye_.z - W.get('drop', 0) - (W['sight'] - W['butt'][2]) * s_; bz = min(max(bz, sh.z - .15 * q), sh.z + .75 * q); at = place(W['butt'], Vector((min(sh.x + .72 * q, eye_.x - W['cheek'] * h.s) if 'cheek' in W else sh.x + .72 * q, sh.y - 1.0 * q + rc, bz))); t = W.get('tilt', .5); hold(h, 'R', at(W['grip']), f - up_ * t, up_ + f * t, .34, .74, W.get('elbow', (-.42, .30, -1)), {**FIST, 2: W.get('idx', (30, 48, 30))})
         if W.get('fgrip') == 'post': hold(h, 'L', at(W['fore']), f + Vector((-.25, 0, .10)), up_ + f * .10, .36, .78, (.45, .15, -1))
-        else: hold(h, 'L', at(W['fore']), Vector((-.90, 0, .22)) + f * .30, f + Vector((-.12, 0, 0)), .38, .50, (.35, .05, -1), {2: (50, 70, 44), 3: (52, 74, 46), 4: (54, 76, 46), 5: (58, 78, 48)}, thumb=((.2, .8, .5), (.0, .9, .45), (-.1, .95, .3)))
+        else: hold(h, 'L', at(W['fore']) - f * act.get('pump', 0) * q, Vector((-.90, 0, .22)) + f * .30, f + Vector((-.12, 0, 0)), .38, .50, (.35, .05, -1), {2: (50, 70, 44), 3: (52, 74, 46), 4: (54, 76, 46), 5: (58, 78, 48)}, thumb=((.2, .8, .5), (.0, .9, .45), (-.1, .95, .3)))
     else:
         # bow arm nearly straight, pushing the bow from behind; loose fingers, thumb forward along the riser
         line = Vector((jaw.x - .12, sl.y, jaw.z)) + f * (7.15 * q); c = line - up_ * W['shelf']; at = place((0, 0, 0), c)
