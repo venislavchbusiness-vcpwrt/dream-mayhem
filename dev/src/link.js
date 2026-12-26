@@ -31,7 +31,8 @@
   const st = (window.LINK = {
     code,
     byLink,
-    url: () => location.origin + location.pathname + '#' + code,
+    /* the short tag makes chats show today's picture: they remember one picture for each address */
+    url: () => location.origin + location.pathname + '?{{PIC}}#' + code,
     relays: 0,
     direct: 0,
     sent: 0,
@@ -533,7 +534,7 @@
   /* ---- the button that sends the link */
   st.share = async () => {
     const url = st.url(),
-      d = { title: 'Dream Mayhem', text: 'Come fight with me in Dream Mayhem', url };
+      d = { title: 'Dream Mayhem', text: 'Get in here, we need you. Dream Mayhem', url };
     try {
       if (navigator.share) {
         await navigator.share(d);
