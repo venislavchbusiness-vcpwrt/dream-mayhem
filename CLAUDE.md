@@ -21,6 +21,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 - All mercs heal once they stop fighting for 3 seconds.
 - The mercs are even with each other, but each is strong in his own area.
 - Everything unlocked, no paying to win. Fight noises are fine. The painted red barrels are only decoration, and that is fine.
+- Bots: he likes them harder, but never by cheating. No extra health, damage or speed: they think quicker (`wit`), run for cover, or turn and fight when caught (`a.hide`, `a.idle` in `bot`). Easy bots shoot badly but are not slow in the head.
 - Deathmatch is the main mode, then king of the hill.
 - Our own look, names, sounds, music and arena. The rules are modelled on a discontinued arena shooter he used to play. Never add that game's art, sounds, names, maps or code.
 - The mercs are Borsuk, Yastreb, Kuker, Panela, Iskra, Samodiva. Never name one Veni or Icko.
@@ -55,6 +56,7 @@ In `dev/test`, fast, need only node:
 - `node loadouts.js` and `node matches.js` 2,160 loadouts and bot matches, must say problems 0
 - `node balance.js 60 .5` why each merc wins or loses. Healthy: everyone about 43 to 57 %
 - `node fairness.js 50 .2 1 tdm` a weak player on Normal should win 50 to 65 % (`0` Easy, `2` Hard, `koth` for the hill)
+- `node giveup.js` hurt bots must not stand around in plain sight (he noticed it)
 - `node annoy.js 20` spawn deaths, pile-ups, failed retreats
 - `node clock.js` the end of a match: the leader wins, level goes on until somebody scores
 - `node noaim.js` proves nothing bends the aim

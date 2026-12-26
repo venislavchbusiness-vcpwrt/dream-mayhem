@@ -1432,7 +1432,9 @@ const pile = (p, e) => {
 const BE = { gun: 0.9, bow: 0.65, flame: 1.5, shot: 1.9, smg: 0.55, rifle: 0.45 },
   BP = { gun: 0, bow: 0, flame: 0.42, shot: 0.85, smg: 0, rifle: 0 };
 const aimE = (p) => lerp(0.34, 0.06, p.sk),
-  reactE = (p) => lerp(1.15, 0.28, p.sk),
+  /* how quick they think. Easy bots shoot badly, but they are not slow in the head: nobody goes under this */
+  wit = (p) => Math.max(p.sk, 0.34),
+  reactE = (p) => lerp(1.15, 0.28, wit(p)),
   SEEX = 600,
   SEEY = 330;
 function under(p) {
@@ -1460,7 +1462,7 @@ function bot(p, dt) {
     if (a.fa > (a.fl || (a.fl = rnd(1.8, 3.2)))) {
       a.fa = 0;
       a.fl = 0;
-      a.br = rnd(1, 1.8) * (1.3 - 0.6 * p.sk);
+      a.br = rnd(1, 1.8) * (1.3 - 0.6 * wit(p));
     }
   } else a.fa = Math.max(0, (a.fa || 0) - dt * 0.5);
   const cur = under(p);
@@ -1539,6 +1541,14 @@ function bot(p, dt) {
       else if (p.hp < p.max * 0.4 && !a.hide) {
         a.hide = rnd() < 0.45 + p.sk * 0.45 ? 1 : 2;
         a.hx = null;
+        a.ran = 0;
+      }
+      /* hiding, but you can see him: no use standing there. Once he runs for other cover, the next time he turns round and fights */
+      if (a.hide === 1 && a.los && !q.sen && a.dist < 460 && a.hx !== null && !a.path.length) {
+        a.br = 0;
+        a.fa = 0;
+        a.hx = null;
+        if (++a.ran > 1 || a.dist < 150) a.hide = 2;
       }
       if (
         a.hide === 1 &&
@@ -1752,6 +1762,16 @@ function bot(p, dt) {
       a.str = n.mx;
     }
   }
+  /* nobody gives up in plain sight: hurt, seen and doing nothing for a moment, he moves and shoots back. Quicker on Hard */
+  if (q && !q.sen && a.los && a.dist < 460 && p.hp < p.max * 0.45 && !n.mx && !nx && p.g && !p.was) {
+    a.idle = (a.idle || 0) + dt;
+    if (a.idle > lerp(0.6, 0.2, wit(p))) {
+      if (a.hide === 1) a.hide = 2;
+      a.br = 0;
+      n.mx = a.str || 1;
+      if ((p.x < S?.x1 + 26 && n.mx < 0) || (p.x > S?.x2 - 26 && n.mx > 0)) n.mx = a.str = -n.mx;
+    }
+  } else if (!a.los || p.hp > p.max * 0.45 || p.was) a.idle = 0;
   if (p.scd <= 0 && p.g && rnd() < dt * 0.6 && spotFor(p)) n.sen = true;
   if (p.orb >= need(p) && ((a.los && a.dist < 520) || p.hp < p.max * 0.5) && rnd() < dt * 2) n.pow = true;
   if (a.br > 0 && p.g && !a.heal && !a.los) n.mx = 0;
@@ -1829,7 +1849,7 @@ function bot(p, dt) {
     } else n.fire = Math.sin(a.wob * 2.1 + p.i * 2) > -0.2 - p.sk * 0.9 + BP[c.t] * 1.6;
   } else n.fire = false;
   if (a.br > 0 && (c.auto || !p.was)) n.fire = false;
-  if (p.cd <= 0 && rnd() < dt * (0.22 + p.sk * 0.7)) {
+  if (p.cd <= 0 && rnd() < dt * (0.22 + wit(p) * 0.7)) {
     const k = kit(p, 1),
       near = q && a.dist < 145 && a.los,
       see = q && a.los && a.see > RE,
