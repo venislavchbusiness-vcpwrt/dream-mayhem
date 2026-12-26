@@ -88,6 +88,14 @@ def borsuk(team):
     for sd in 'RL':
         q = s.cuff(sd, wool, .06, .19, .24, .20, .09); h.fleece.append(('curl', q, fm, .10, 2000)); s.band(sd, M['band'], .55, .72, .40); s.handwear(sd, gl, gl)
     s.sash(yel, .52, .62); s.belt(br, br, [(-88, .95, 1.05, br)], .36, buckle=M['brass']); s.legs(den, fold=1.1); s.feet('work', M, m=br, top=wool, wide=1.06, size=1.03); g = minigun(M); finish(h); return h, dict(kind='hip', parts=list(g), grip=(-2.75, 0, -1.72), top=(.05, 0, 1.95), muzzle=8.3)
+def under(s, m, lo, hi):
+    """the ribs and back muscles wear the shirt's cloth themselves: the straight cut at the sleeve leaves a gap in the armpit"""
+    o = bpy.data.objects['body']; me = o.data; G = {g.index: g.name for g in o.vertex_groups}; arm = ('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal', 'hand'); me.materials.append(m); k = len(me.materials) - 1; w = []
+    for v in me.vertices: t = sum(g.weight for g in v.groups) or 1; w.append(sum(g.weight for g in v.groups if G[g.group].startswith(arm)) / t)
+    for f in me.polygons:
+        z = sum(me.vertices[i].co.z for i in f.vertices) / len(f.vertices)
+        if s.z(lo) < z < s.z(hi) and sum(w[i] for i in f.vertices) / len(f.vertices) < .55: f.material_index = k
+    me.update()
 def yastreb(team):
     TT = slim(MAN(.75, .15), .55); [TT.pop(q, 0) for q in ('nose/nose-hump-incr', 'nose/nose-scale-depth-incr', 'head/head-square', 'nose/nose-width2-incr')]; TT.update({'head/head-oval': .8, 'nose/nose-curve-convex': .7, 'nose/nose-point-down': .9, 'nose/nose-scale-horiz-decr': .3, 'chin/chin-width-incr': .35, 'expression/units/caucasian/eye-@-slit': .35, 'cheek/*-cheek-volume-decr': 1.0, 'head/head-age-incr': .55})
     h = start(TT, skinm((.56, .32, .215), (.70, .43, .30)), .9); face(h, dict(style='buzz', stub=.55, scalp=.8, hair=((.05, .028, .016), (.13, .075, .045)), brow=((.02, .012, .008), (.06, .035, .02)), iris=(.30, .20, .08))); M = teamlook(palette(team), team); s = Wear(h, M); sl = cloth('slate', (.075, .092, .112), 40, var=.25); ol = cloth('olivep', (.175, .155, .095), 45, var=.25); lt = leather('lt', (.10, .055, .03)); pl = metal('plate', (.085, .098, .110), rough=.5, scratch=.8)
@@ -96,7 +104,7 @@ def yastreb(team):
     s.sash(lt, .46, .42, ml=-1); s.belt(lt, lt, [(-96, .85, 1.0, lt)], .24); s.legs(ol); s.feet('field', M, m=cloth('suede', (.060, .058, .055), 20, var=.3), lace=cloth('lace', (.30, .27, .20), 10), top=lt, wide=.95, size=.98)
     b0 = Vector((-1.75, 1.55 * s.k, s.z(8.6))); d = Vector((-.30, .30, 1)).normalized(); L = [orient(lathe([(0, .40), (.1, .50), (3.2, .58), (3.45, .62), (3.5, .58), (3.4, .48), (2.9, .46)], lt, 'Z', 28, cap=False), b0, d, up=(0, -1, 0)), orient(lathe([(0, .001), (0, .44)], M['black'], 'Z', 20, cap=False), b0 + d * .1, d, up=(0, -1, 0))]
     for i in range(5): t = i * 2 * math.pi / 5; ar = arrow(M); ar.matrix_world = Matrix.Translation(b0 + d * (4.6 + .14 * (i % 3)) + Vector((.22 * math.cos(t), .22 * math.sin(t), 0))) @ (-d).to_track_quat('X', 'Z').to_matrix().to_4x4() @ Matrix.Diagonal((.68, 1, 1, 1)); L.append(ar)
-    s.add(join(L, 'quiver'), s.st); W = bow2(M); W.update(kind='bow', arrow=arrow(M)); finish(h); wire = metal('wire', (.80, .80, .77), rough=.3)
+    s.add(join(L, 'quiver'), s.st); W = bow2(M); W.update(kind='bow', arrow=arrow(M)); finish(h); under(s, sl, 10.2, 15.2); wire = metal('wire', (.80, .80, .77), rough=.3)
     def after(h): a, b = (W['at'](q) for q in W['cams']); n = W['nock']; tap(h, [tube([a, a.lerp(n, .5), n], .032, wire, 3), tube([b, b.lerp(n, .5), n], .032, wire, 3)])
     h.after = after; return h, W
 def maskmat():
