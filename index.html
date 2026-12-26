@@ -5282,13 +5282,9 @@ function up(e) {
   delete TT[e.pointerId];
   const m = me();
   if (m && t.k === 'S') {
-    if (aimed(m) && backOut(t)) return;
+    if (offable(m) && backOut(t)) return;
     const dx = t.x - t.x0,
       dy = t.y - t.y0;
-    if (kit(m, 1) === 'hook' && !hookOut(t)) {
-      hookTip = performance.now();
-      return;
-    }
     special(m, Math.hypot(dx, dy) > 12 * U ? Math.atan2(dy, dx) : null);
   }
   if (m && t.k === 'A' && backOut(t)) unload(m);
@@ -5356,19 +5352,14 @@ let aimA = null;
    is gone while you are inside, that is the only sign (he did not want a cross). Works for the special and for the weapons that fire
    when you let go. A thumb that never left the circle still fires: a tap, or a short pull */
 const NOAIM = ['stim', 'storm', 'burn', 'feed', 'ghost', 'trap'],
-  aimed = (m) => !NOAIM.includes(kit(m, 1));
+  aimed = (m) => !NOAIM.includes(kit(m, 1)),
+  /* every aimed special can be called off, only the hook always flies: he tried two ways of cancelling it and wanted it as it first was */
+  offable = (m) => aimed(m) && kit(m, 1) !== 'hook';
 function backOut(t) {
   const b = btn()[t.k],
     d = Math.hypot(t.x - b[0], t.y - b[1]);
   if (d > b[2] + 3 * U && Math.hypot(t.x - t.x0, t.y - t.y0) > 20 * U) t.out = true;
   return !!t.out && d < b[2] - 1 * U;
-}
-/* the hook is slow and precious, so a tap must not throw it: it only goes when the thumb has been pulled out of the button and is
-   let go out there. Let go inside, whatever came before, and nothing happens. Every other special still fires on a tap */
-let hookTip = 0;
-function hookOut(t) {
-  const b = btn().S;
-  return Math.hypot(t.x - b[0], t.y - b[1]) >= b[2] && Math.hypot(t.x - t.x0, t.y - t.y0) > 14 * U;
 }
 function readInput() {
   const m = me();
@@ -5400,7 +5391,7 @@ function readInput() {
       t.far = far;
       n.relAim = far ? aimA : null;
     }
-    if (t.k === 'S' && aimed(m) && !backOut(t) && far && (kit(m, 1) !== 'hook' || hookOut(t)))
+    if (t.k === 'S' && aimed(m) && !(offable(m) && backOut(t)) && far)
       n.abilAim = Math.atan2(dy, dx);
   }
   if (mouse && !m.touch) {
@@ -5574,7 +5565,7 @@ function arc(c, m, a, ab) {
       const s = seg(sx, sy, x2, y2, r.x, r.y, r.w, r.h);
       if (s < t) t = s;
     }
-    const tp = tipOf(m) || [sx, sy];
+    const tp = (k !== 'hook' && tipOf(m)) || [sx, sy];
     let hit = false;
     for (let q = 0; q < t && !hit; q += 0.02) if (onFoe(m, lerp(sx, x2, q), lerp(sy, y2, q))) hit = true;
     const col = hit ? '#ff4a38' : full ? '#fff' : ab ? '#ffb35c' : '#7fe6ff',
@@ -6122,7 +6113,7 @@ function frame(dt) {
   }
   /* shots */
   for (const b of G.B) {
-    const off = ease(b);
+    const off = b.t === 11 ? [0, 0] : ease(b);
     if (b.t > 4) {
       c.save();
       c.translate(off[0], off[1]);
@@ -6966,7 +6957,6 @@ function slots(c, m) {
     c.globalAlpha = 1;
   }
   icon(c, k, ...b.S, m.cd > 0 && !bc);
-  if (hookTip && k === 'hook' && performance.now() - hookTip < 1100) txt(c, 'Drag to aim', b.S[0], b.S[1] - b.S[2] - 9 * U, 17 * U, '#ffd9a0');
   if (!bc) cool(c, b.S, m.cd / ACD[k], m.cd);
   const pf = m.orb / need(m),
     full = pf >= 1,
