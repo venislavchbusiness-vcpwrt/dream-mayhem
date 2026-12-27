@@ -40,7 +40,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 ## Numbers worth knowing
 - Distances in px of the world: 3660 wide, floors 120 apart. Run 222 px/s, jump 616 px/s up (148 px high), gravity 1283, faster fall after a jump, floaty after the second one. Dash 180 px.
 - Health 625 (sniper) to 1688 (flamethrower). Full arrow 250, full sniper shot 375, shotgun blast 213, minigun 13 a bullet at 20 a second.
-- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes, with a call at 10 points left. Respawn 8 s, 3 s protected.
+- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes, with a call at 10 points left. Respawn 8 s, 3 s protected. The MVP (`mvp` in `game.js`) is the best player of the match even if his team lost: kills x 2 + assists - deaths. MVPs are counted next to the wins, per merc or per friend (`tally`). It does not turn a loss into a win.
 - A sentry lasts 30 s. Orb powers cost 30 or 35. A kill drops 3 orbs or more.
 - Shots pass the thin platforms, only solid ground stops them.
 
@@ -68,6 +68,7 @@ In `dev/test/phone`, a real browser (python playwright, Chrome; for `link.py` ru
 - `python3 smooth.py` even movement at 60, 90 and 120 Hz, must say problems 0
 - `python3 look.py` pictures of the menu and every ability. Look at them.
 - `python3 ending.py` the last minute, the countdown and a level ending, alone and on two phones
+- `python3 mvp.py` the MVP on the result screen, when you lose too, and the same one on two phones
 - `python3 cancel.py` calling off a special: every ability, on three screen sizes
 - `python3 controls.py` dying while tapping, a held arrow, an early special, calling off a shot, leaving, alone and online
 - `python3 fuzz.py` random presses, `python3 full.py 0` a whole match

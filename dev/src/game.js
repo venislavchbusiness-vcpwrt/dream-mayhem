@@ -3168,7 +3168,13 @@ $('back').onclick = () => {
   music('menu');
   show('menu');
 };
-function tally(a, b) {
+/* the best player of the match, whoever won it. Level: more kills, fewer deaths, then the winning side. Both phones must pick the same one */
+function mvp() {
+  const v = (p) => (p.k * 2 + p.a - p.d) * 1e6 + p.k * 1e4 - p.d * 100 + (G.score[p.team] > G.score[1 - p.team] ? 10 : 0) - p.i;
+  return [...G.P].sort((x, y) => v(y) - v(x))[0];
+}
+/* wins, losses and MVPs are kept for each friend, or for each merc when you play alone: [wins, losses, your MVPs, his MVPs] */
+function tally(a, b, best) {
   const m = G.me,
     f = G.P.filter((p) => p.hum && p !== m),
     v = f.find((p) => p.team !== m.team),
@@ -3180,13 +3186,15 @@ function tally(a, b) {
   } catch (e) {}
   const r = Array.isArray(R[k]) ? R[k] : [0, 0];
   if (a !== b) r[a > b ? 0 : 1]++;
+  r[2] = (r[2] || 0) + (best === m ? 1 : 0);
+  r[3] = (r[3] || 0) + (q && best === q ? 1 : 0);
   R[k] = r;
   try {
     localStorage.idm_r = JSON.stringify(R);
   } catch (e) {}
   const n = (x, w) => x + ' ' + w + (x === 1 ? '' : w === 'win' ? 's' : 'es'),
-    s = n(r[0], 'win') + ', ' + n(r[1], 'loss');
-  return v ? `You ${r[0]} : ${r[1]} ${k.slice(1)}` : q ? `You and ${k.slice(1)}: ${s}` : `${CLS[m.cls].name}: ${s}`;
+    s = n(r[0], 'win') + ', ' + n(r[1], 'loss') + ', ' + r[2] + (r[2] === 1 ? ' MVP' : ' MVPs');
+  return v ? `Wins: you ${r[0]} : ${r[1]} ${k.slice(1)}. MVPs: ${r[2]} : ${r[3]}` : q ? `You and ${k.slice(1)}: ${s}` : `${CLS[m.cls].name}: ${s}`;
 }
 function ended() {
   if (diff === 1 && !NET.role && G.me) {
@@ -3202,9 +3210,10 @@ function ended() {
     b = G.score[1 - mt];
   $('res').textContent = a === b ? 'Draw' : a > b ? 'Victory' : 'Defeat';
   $('res').style.color = a === b ? '#fff' : a > b ? '#8dff6b' : TL[1];
-  $('tally').textContent = tally(a, b);
-  const best = [...G.P].sort((x, y) => y.k * 2 + y.a - y.d - (x.k * 2 + x.a - x.d))[0],
+  const best = mvp(),
     r = $('rows');
+  $('tally').textContent = tally(a, b, best);
+  $('mvp').hidden = best !== G.me;
   r.textContent = '';
   const row = (q, cl) => {
     const d = document.createElement('div');
@@ -3223,7 +3232,7 @@ function ended() {
     B = s(1);
   for (let i = 0; i < 3; i++)
     for (const p of [A[i], B[i]])
-      row([p.name + (p === best ? ', best player' : ''), p.k, p.a, p.d], (p.team ? 'r' : '') + (p === G.me ? ' me' : ''));
+      row([p.name, p.k, p.a, p.d], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''));
   show('end');
 }
 const demoM = CLS.map((_, i) => ({
