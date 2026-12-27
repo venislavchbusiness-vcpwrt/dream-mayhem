@@ -51,6 +51,7 @@ h1{margin:0 0 2px;font-size:38px;line-height:.92;color:#fff;transform:skewX(-6de
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .row{gap:1px!important}.row span{width:47px!important;flex:none}.row button{width:37px;flex:none}.row canvas{width:35px;height:35px;margin:4px 1px}.row button{border-radius:22px}.row button[aria-pressed=true]{box-shadow:none}.row button[aria-pressed=true] canvas{border-radius:50%;box-shadow:0 0 0 2.5px #fff}
 .pair .go{flex:1 0 118px;padding:0 4px}.pair .alt{flex:0 1 106px;min-width:0;padding:0 8px;white-space:normal;line-height:1.1;font-size:16px}
+#mvp{margin:0;padding:3px 14px;border-radius:99px;background:#ffc93c;color:#2a1c00;font-size:18px;font-weight:700}#mvp[hidden]{display:none}#rows .mvp>:first-child::after{content:'MVP';margin-left:8px;padding:1px 7px;border-radius:99px;background:#ffc93c;color:#2a1c00;font-size:13px}
 #tally{margin:0;font-size:17px;font-weight:700;color:#cfe3e6;text-align:center}
 .go b{display:inline-block;padding:0 8px;white-space:nowrap}#menu h1{font-size:29px;white-space:nowrap;margin-top:38px}
 </style></head><body>
@@ -59,7 +60,7 @@ h1{margin:0 0 2px;font-size:38px;line-height:.92;color:#fff;transform:skewX(-6de
 <div class="seg" id="diff"><button id="d0">Easy</button><button id="d1">Normal</button><button id="d2">Hard</button></div>
 <div class="pair"><button class="go" id="play"><b>Fight</b></button><button class="alt" id="tog" hidden>Play with a friend</button></div></div><div id="mid"><canvas id="hero"></canvas><div id="cast"><button class="card" id="c0" aria-label="Borsuk, heavy"><canvas></canvas></button><button class="card" id="c1" aria-label="Yastreb, archer"><canvas></canvas></button><button class="card" id="c2" aria-label="Kuker, flamethrower"><canvas></canvas></button><button class="card" id="c3" aria-label="Panela, shotgun"><canvas></canvas></button><button class="card" id="c4" aria-label="Iskra, machine pistol"><canvas></canvas></button><button class="card" id="c5" aria-label="Samodiva, sniper"><canvas></canvas></button></div></div>
 <div id="gear"><div id="who"><div><b id="mn"></b><span id="md"></span></div></div><div id="kit"></div><p id="tell"><b id="kn"></b><span id="kd"></span></p></div></div>
-<div id="end" class="scr"><h2 id="res"></h2><p id="tally"></p><div id="rows"></div><div class="btns"><button class="go" id="again"><b>Rematch</b></button><p id="ewait" hidden></p><button class="alt" id="back">Change merc</button></div></div>
+<div id="end" class="scr"><h2 id="res"></h2><p id="mvp" hidden>You're the MVP</p><p id="tally"></p><div id="rows"></div><div class="btns"><button class="go" id="again"><b>Rematch</b></button><p id="ewait" hidden></p><button class="alt" id="back">Change merc</button></div></div>
 <div id="pause" class="scr"><h2 id="ptitle"></h2><p id="ptext"></p><div class="btns"><button class="go" id="stay"><b>Keep playing</b></button><button class="alt" id="leave">Leave the match</button></div></div>
 <div id="net" class="scr"><h2>Play together</h2><label>Your name<input id="nick" maxlength="12" autocomplete="off" placeholder="Player"></label><div id="n0"><p id="nhow"></p><button class="go" id="nopen"><b id="nb">Play</b></button></div><div id="n1" hidden><p id="who2"></p><div id="hostbox"><div class="seg"><button id="same">Same team</button><button id="vers">Against each other</button></div><button class="go" id="nfight"><b>Fight</b></button></div><p id="nwait"></p></div><button class="go" id="nlink" hidden><b id="nlb">Send the link</b></button><p id="nmsg"></p><div class="btns"><button class="alt" id="nleave">Leave room</button><button class="alt" id="nback">Back</button></div></div>
 <button id="call" hidden></button>
@@ -7239,7 +7240,13 @@ $('back').onclick = () => {
   music('menu');
   show('menu');
 };
-function tally(a, b) {
+/* the best player of the match, whoever won it. Level: more kills, fewer deaths, then the winning side. Both phones must pick the same one */
+function mvp() {
+  const v = (p) => (p.k * 2 + p.a - p.d) * 1e6 + p.k * 1e4 - p.d * 100 + (G.score[p.team] > G.score[1 - p.team] ? 10 : 0) - p.i;
+  return [...G.P].sort((x, y) => v(y) - v(x))[0];
+}
+/* wins, losses and MVPs are kept for each friend, or for each merc when you play alone: [wins, losses, your MVPs, his MVPs] */
+function tally(a, b, best) {
   const m = G.me,
     f = G.P.filter((p) => p.hum && p !== m),
     v = f.find((p) => p.team !== m.team),
@@ -7251,13 +7258,15 @@ function tally(a, b) {
   } catch (e) {}
   const r = Array.isArray(R[k]) ? R[k] : [0, 0];
   if (a !== b) r[a > b ? 0 : 1]++;
+  r[2] = (r[2] || 0) + (best === m ? 1 : 0);
+  r[3] = (r[3] || 0) + (q && best === q ? 1 : 0);
   R[k] = r;
   try {
     localStorage.idm_r = JSON.stringify(R);
   } catch (e) {}
   const n = (x, w) => x + ' ' + w + (x === 1 ? '' : w === 'win' ? 's' : 'es'),
-    s = n(r[0], 'win') + ', ' + n(r[1], 'loss');
-  return v ? `You ${r[0]} : ${r[1]} ${k.slice(1)}` : q ? `You and ${k.slice(1)}: ${s}` : `${CLS[m.cls].name}: ${s}`;
+    s = n(r[0], 'win') + ', ' + n(r[1], 'loss') + ', ' + r[2] + (r[2] === 1 ? ' MVP' : ' MVPs');
+  return v ? `Wins: you ${r[0]} : ${r[1]} ${k.slice(1)}. MVPs: ${r[2]} : ${r[3]}` : q ? `You and ${k.slice(1)}: ${s}` : `${CLS[m.cls].name}: ${s}`;
 }
 function ended() {
   if (diff === 1 && !NET.role && G.me) {
@@ -7273,9 +7282,10 @@ function ended() {
     b = G.score[1 - mt];
   $('res').textContent = a === b ? 'Draw' : a > b ? 'Victory' : 'Defeat';
   $('res').style.color = a === b ? '#fff' : a > b ? '#8dff6b' : TL[1];
-  $('tally').textContent = tally(a, b);
-  const best = [...G.P].sort((x, y) => y.k * 2 + y.a - y.d - (x.k * 2 + x.a - x.d))[0],
+  const best = mvp(),
     r = $('rows');
+  $('tally').textContent = tally(a, b, best);
+  $('mvp').hidden = best !== G.me;
   r.textContent = '';
   const row = (q, cl) => {
     const d = document.createElement('div');
@@ -7294,7 +7304,7 @@ function ended() {
     B = s(1);
   for (let i = 0; i < 3; i++)
     for (const p of [A[i], B[i]])
-      row([p.name + (p === best ? ', best player' : ''), p.k, p.a, p.d], (p.team ? 'r' : '') + (p === G.me ? ' me' : ''));
+      row([p.name, p.k, p.a, p.d], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''));
   show('end');
 }
 const demoM = CLS.map((_, i) => ({
