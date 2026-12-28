@@ -3,6 +3,15 @@
 A 2D arena shooter for phones, played sideways in the browser. Live at https://venislavchbusiness-vcpwrt.github.io/dream-mayhem/
 One page, no framework, no server. The owner is not a programmer: talk to him in plain words, keep replies short enough for a phone, and say honestly what was tested and what wasn't.
 
+## Hard rules: he decides, you suggest
+1. He says what gets built and how it plays. You do that, and only that.
+2. Something he said, or a number you told him and he let stand, is decided. Never change it on your own, not even because the old game did it differently, a test looks better or you have a better idea.
+3. A better idea is a suggestion: one line, then wait for his yes. No yes, no change.
+4. If the work can't be done the way he said, stop and tell him before doing it another way.
+5. Nothing goes live until he says so. New things go on the test page first.
+6. Every report says plainly if anything about how the game plays is different, also small things.
+(28 December: the toxic was agreed at 12 % a second and got changed to instant death without asking. That must not happen again.)
+
 ## The loop
 1. Change files in `dev/`. **Never edit `index.html` in the root by hand**: it is built from `dev/src`.
 2. `python3 dev/build.py`
@@ -30,7 +39,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 - Arenas: more of them, each made for one way to fight, like the maps in CS, and all of them on the core we have: same size, speed and rules. No gimmicks. He sent the old game's files and videos on 24 and 25 December (his uploads): look there first for how something played, then build our own layout.
 
 ## Where things are
-- `MAPS` in `rules.js` is the list of arenas (blue half only, mirrored). 0 the plant, all-round. 1 Toxic, for close fights: walls cut the long views and the low ground kills at once; whoever hit you in the last 5 seconds gets the kill. `setMap` switches, `POOL` is the toxic, `SURF[i].bad` ground bots must not use, `PIT` is there a fan. Pictures: `img/a0..9` and `b0..9` (`dev/art/toxic.c`, `sh dev/art/make.sh toxic`). `node arenas.js 60` measures how open an arena is and who wins there, `phone/arenas.py` the menu, the look and two phones.
+- `MAPS` in `rules.js` is the list of arenas (blue half only, mirrored). 0 the plant, all-round. 1 Toxic, for close fights: walls cut the long views and the low ground is toxic and burns 12 % of full health a second (his number: he did not want instant death, though the old game had it); if it finishes you, whoever hit you in the last 5 seconds gets the kill. `setMap` switches, `POOL` is the toxic, `SURF[i].bad` ground bots must not use, `PIT` is there a fan. Pictures: `img/a0..9` and `b0..9` (`dev/art/toxic.c`, `sh dev/art/make.sh toxic`). `node arenas.js 60` measures how open an arena is and who wins there, `phone/arenas.py` the menu, the look and two phones.
 - `dev/src/rules.js` the game itself, 60 steps a second, no drawing: mercs (`CLS`), perks (`PERK`), abilities (`ABIL`), sentries (`SENT`, `SHPS`), orb powers (`POW`), arena (`R`, `PICK`), damage, bots (`bot`, `BE` how well each merc is played, `SK` skill per difficulty), `tick`. Runs in node, so tests are fast.
 - `dev/src/game.js` everything you see and touch: `frame` draws, `events` turns rule events into sounds and effects, `arc` is the aim preview, `hud`, `pads` and `slots` are the buttons, `readInput` the thumbs, `netInit` to `guestSend` online play, `netUI` the "Play together" screen, `sharp` lowers sharpness on slow phones, `loop` runs it all. `lead` draws real in-between pictures on 90 and 120 Hz screens, `beat` evens out the clock, `warmUp` hands the merc sheets to the graphics chip in the menu. He wants it smooth as butter: check `smooth.py` after touching any of this.
 - `dev/src/art.js` draws the mercs (`anim` = springs and timing, `drawMerc` = picks a picture for the legs and one for the upper body) and all icons (`icon0`). `tipOf` in `game.js` is where the gun ends in the picture: flashes and shots start there and fly straight to where they really go (`ease`), the rules don't know about it.

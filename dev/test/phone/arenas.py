@@ -23,7 +23,7 @@ with game() as (b, U):
     wait = g.wait_for_timeout
     g.tap('#play'); wait(300); ok('Toxic starts', g.evaluate("X.G.map") == 1); wait(1200); g.screenshot(path=f'{OUT}/arena-start.png')
     g.evaluate(PUT, [[590, 695], [1060, 695], [560, 575], [820, 695], [960, 575]]); wait(500); g.screenshot(path=f'{OUT}/toxic-pool.png')
-    g.evaluate(PUT, [[705, 700], [560, 695], None, [1060, 695]]); g.evaluate("SPL=0"); g.wait_for_function("X.G.me.dead>0", timeout=4000); wait(90); g.screenshot(path=f'{OUT}/toxic-splash.png'); ok('the toxic kills at once, with one splash', g.evaluate("SPL") == 1)
+    g.evaluate(PUT, [[705, 700], [560, 695], None, [1060, 695]]); g.evaluate("SPL=0"); g.wait_for_function("SPL>0", timeout=4000); wait(90); g.screenshot(path=f'{OUT}/toxic-splash.png'); a = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max]"); wait(2000); q = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max,SPL]"); r = (a[1] - q[1]) / (q[0] - a[0]); ok(f'the toxic burns 12 % a second ({r:.3f}), with one splash', .10 < r < .14 and q[2] == 1)
     g.evaluate(PUT, [[1830, 610], [1610, 695], None, [2060, 695]]); wait(600); g.screenshot(path=f'{OUT}/toxic-middle.png')
     g.evaluate("X.start(0,1,false,null,'koth',[],1)"); g.evaluate(PUT, [[1760, 610], None, None, [1900, 610]]); wait(600); g.screenshot(path=f'{OUT}/toxic-hill.png')
     # nobody waits for the pictures
@@ -43,7 +43,7 @@ with game() as (b, U):
         F = join(); A.evaluate("X.G.ready=0;X.G.P.forEach(p=>p.inv=0);X.G.me.bot=true"); F.evaluate("X.G.me.bot=true"); F.wait_for_timeout(9000)
         n = A.evaluate("JSON.stringify(LINK&&X.NET.bytes)"); ok(f'snapshot {n} letters, under 4 KB', int(n) < 4000); F.screenshot(path=f'{OUT}/toxic-friend.png')
         A.evaluate("X.G.P.forEach(p=>{p.bot=false;if(!p.net)p.inv=99});(()=>{const p=X.G.P.find(p=>p.net);p.dead=0;p.inv=0;p.hp=p.max})()"); F.evaluate("X.G.me.bot=false;SPL=0"); F.wait_for_timeout(300); F.evaluate("Object.assign(X.G.me,{dead:0,x:700,y:760,vx:0,vy:0})")
-        F.wait_for_function("X.G.me.dead>0&&SPL>0", timeout=5000); F.screenshot(path=f'{OUT}/toxic-friend-in.png'); r = [F.evaluate("SPL"), A.evaluate("[X.G.P.find(p=>p.net).dead,SPL]")]; ok(f'the friend dies in it on both phones, one splash each {r}', r[0] == 1 and r[1][0] > 0 and r[1][1] > 0)
+        F.wait_for_function("X.G.me.dead>0&&SPL>0", timeout=16000); F.screenshot(path=f'{OUT}/toxic-friend-in.png'); r = [F.evaluate("SPL"), A.evaluate("[X.G.P.find(p=>p.net).dead,SPL]")]; ok(f'the friend burns to death in it on both phones, one splash each {r}', r[0] == 1 and r[1][0] > 0 and r[1][1] > 0)
         F.close(); A.wait_for_timeout(1500); F = join()
         A.close(); F.wait_for_function("!X.G.cl", timeout=20000); ok('the host is gone, the match goes on in Toxic', F.evaluate("X.G.map") == 1 and F.evaluate("X.G.state") == 'play')
         A = phone(b, url, er, init=I); A.wait_for_function("LINK.up&&(document.querySelector('#tog').textContent.startsWith('Join')||document.querySelector('#net').classList.contains('on'))", timeout=15000); A.wait_for_timeout(800); A.tap('#nopen' if A.evaluate("document.querySelector('#net').classList.contains('on')") else '#tog')

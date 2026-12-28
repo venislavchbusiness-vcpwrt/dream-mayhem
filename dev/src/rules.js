@@ -1786,6 +1786,19 @@ function bot(p, dt) {
     }
     /* nobody follows an enemy down into the toxic */
     if (gs >= 0 && SURF[gs].bad) gs = -1;
+    /* and whoever is in it takes the nearest way out */
+    if (cur >= 0 && SURF[cur].bad && p.g) {
+      let bd = 1e9;
+      for (const [j] of EDGE[cur]) {
+        const s = SURF[j],
+          d = Math.max(0, s.x1 - p.x, p.x - s.x2);
+        if (d < bd) {
+          bd = d;
+          gs = j;
+          gx = clamp(p.x, s.x1 + 26, s.x2 - 26);
+        }
+      }
+    }
     a.gx = gx;
     /* with toxic below nobody changes his mind in the air */
     if (!(POOL.length && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
@@ -2093,12 +2106,22 @@ function tick(dt) {
         }
       }
     }
-    /* the toxic kills at once. Whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
+    /* the toxic burns 12% of your full health a second (his number). If it finishes you, whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
     if (!G.cl && POOL.length && p.inv <= 0 && G.state !== 'end' && inPool(p)) {
-      const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
-      emit('tox', { x: p.x, y: p.y, p });
-      die(p, by && by.team !== p.team ? by : null);
-      continue;
+      if (G.t - (p.wetT ?? -9) > 0.6) emit('tox', { x: p.x, y: p.y, p });
+      p.wetT = G.t;
+      p.tox = (p.tox || 0) - dt;
+      if (p.tox <= 0) {
+        p.tox = 0.25;
+        const n = Math.round(p.max * 0.03);
+        if (p.hp > n) hit(p, n, null, 0, 0);
+        else {
+          const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
+          emit('dmg', { x: p.x, y: p.y - CLS[p.cls].h, n, v: p, src: null });
+          die(p, by && by.team !== p.team ? by : null);
+          continue;
+        }
+      }
     }
     if (p.poi > 0) {
       p.poi -= dt;

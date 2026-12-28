@@ -208,7 +208,7 @@ function toxic(c, t, ox) {
     c.strokeStyle = '#f6ff9c';
     c.lineWidth = 2.6;
     c.stroke();
-    /* skulls in the brew and fumes over it: one look is enough to know it kills */
+    /* skulls in the brew and fumes over it: one look is enough to know it hurts */
     const sk = stamp('toxs', 30, 30, (c) => {
       c.translate(15, 15);
       skull(c, 0, 0, 12);
@@ -267,10 +267,9 @@ function toxic(c, t, ox) {
     c.globalAlpha = 1;
   }
 }
-/* somebody falls in, and that is the end of him: one big splash and a hiss */
+/* somebody falls in: one big splash and a hiss */
 function splash(p, x) {
   const y = (POOL.find((q) => x > q.x && x < q.x + q.w) || { y: p.y }).y;
-  p.sunk = true;
   for (const d of [-1, 0, 1]) spark(x + d * 12, y, -1.57 + d * 0.35, 9, d ? '#eaff5e' : '#c4e619', 620, 4);
   for (const d of [-14, 14]) fx({ k: 'g', x: x + d, y: y - 6, vy: -70, l: 0.7, r: 95, c: 't' });
   fx({ k: 'r', x, y, l: 0.35, r: 70, c: '#eaff5e' });
@@ -1141,8 +1140,7 @@ function events() {
       case 'die':
         fall(e.v, e.src);
         /* in the toxic he goes under instead of flying off */
-        if (e.v.sunk) Object.assign(BODY[BODY.length - 1], { vx: 0, vy: -60, sp: 0.8 });
-        e.v.sunk = false;
+        if (inPool(e.v)) Object.assign(BODY[BODY.length - 1], { vx: 0, vy: -60, sp: 0.8 });
         snd('die', 0.8, x);
         for (let i = 0; i < 8; i++)
           fx({
