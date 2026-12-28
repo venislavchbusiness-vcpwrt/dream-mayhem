@@ -2413,6 +2413,19 @@ function bot(p, dt) {
     }
     /* nobody follows an enemy down into the toxic */
     if (gs >= 0 && SURF[gs].bad) gs = -1;
+    /* and whoever is in it takes the nearest way out */
+    if (cur >= 0 && SURF[cur].bad && p.g) {
+      let bd = 1e9;
+      for (const [j] of EDGE[cur]) {
+        const s = SURF[j],
+          d = Math.max(0, s.x1 - p.x, p.x - s.x2);
+        if (d < bd) {
+          bd = d;
+          gs = j;
+          gx = clamp(p.x, s.x1 + 26, s.x2 - 26);
+        }
+      }
+    }
     a.gx = gx;
     /* with toxic below nobody changes his mind in the air */
     if (!(POOL.length && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
@@ -2720,12 +2733,22 @@ function tick(dt) {
         }
       }
     }
-    /* the toxic kills at once. Whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
+    /* the toxic burns 12% of your full health a second (his number). If it finishes you, whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
     if (!G.cl && POOL.length && p.inv <= 0 && G.state !== 'end' && inPool(p)) {
-      const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
-      emit('tox', { x: p.x, y: p.y, p });
-      die(p, by && by.team !== p.team ? by : null);
-      continue;
+      if (G.t - (p.wetT ?? -9) > 0.6) emit('tox', { x: p.x, y: p.y, p });
+      p.wetT = G.t;
+      p.tox = (p.tox || 0) - dt;
+      if (p.tox <= 0) {
+        p.tox = 0.25;
+        const n = Math.round(p.max * 0.03);
+        if (p.hp > n) hit(p, n, null, 0, 0);
+        else {
+          const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
+          emit('dmg', { x: p.x, y: p.y - CLS[p.cls].h, n, v: p, src: null });
+          die(p, by && by.team !== p.team ? by : null);
+          continue;
+        }
+      }
     }
     if (p.poi > 0) {
       p.poi -= dt;
@@ -4440,7 +4463,7 @@ function toxic(c, t, ox) {
     c.strokeStyle = '#f6ff9c';
     c.lineWidth = 2.6;
     c.stroke();
-    /* skulls in the brew and fumes over it: one look is enough to know it kills */
+    /* skulls in the brew and fumes over it: one look is enough to know it hurts */
     const sk = stamp('toxs', 30, 30, (c) => {
       c.translate(15, 15);
       skull(c, 0, 0, 12);
@@ -4499,10 +4522,9 @@ function toxic(c, t, ox) {
     c.globalAlpha = 1;
   }
 }
-/* somebody falls in, and that is the end of him: one big splash and a hiss */
+/* somebody falls in: one big splash and a hiss */
 function splash(p, x) {
   const y = (POOL.find((q) => x > q.x && x < q.x + q.w) || { y: p.y }).y;
-  p.sunk = true;
   for (const d of [-1, 0, 1]) spark(x + d * 12, y, -1.57 + d * 0.35, 9, d ? '#eaff5e' : '#c4e619', 620, 4);
   for (const d of [-14, 14]) fx({ k: 'g', x: x + d, y: y - 6, vy: -70, l: 0.7, r: 95, c: 't' });
   fx({ k: 'r', x, y, l: 0.35, r: 70, c: '#eaff5e' });
@@ -5373,8 +5395,7 @@ function events() {
       case 'die':
         fall(e.v, e.src);
         /* in the toxic he goes under instead of flying off */
-        if (e.v.sunk) Object.assign(BODY[BODY.length - 1], { vx: 0, vy: -60, sp: 0.8 });
-        e.v.sunk = false;
+        if (inPool(e.v)) Object.assign(BODY[BODY.length - 1], { vx: 0, vy: -60, sp: 0.8 });
         snd('die', 0.8, x);
         for (let i = 0; i < 8; i++)
           fx({
