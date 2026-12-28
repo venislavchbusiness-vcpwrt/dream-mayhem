@@ -366,7 +366,7 @@ const edges = () => SURF.map((A, i) => {
       for (const C of SURF)
         if (C !== A && C !== B && C.s && C.x1 < b - 2 && C.x2 > a + 2 && C.y < top - 150 && C.r.y + C.r.h > top) ok = false;
     }
-    if (ok) out.push([j, Math.hypot((A.x1 + A.x2 - B.x1 - B.x2) / 2, up) + 70 + (up > 120 ? 60 : 0) + (B.bad ? 900 : 0)]);
+    if (ok && !B.bad) out.push([j, Math.hypot((A.x1 + A.x2 - B.x1 - B.x2) / 2, up) + 70 + (up > 120 ? 60 : 0)]);
   });
   return out;
 });
@@ -1784,23 +1784,11 @@ function bot(p, dt) {
       gs = under({ x: a.ex, y: a.ey, g: false });
       gx = a.ex;
     }
-    /* the toxic: nobody follows an enemy down into it, and whoever is in it takes the nearest way out */
-    if (POOL.length && cur >= 0) {
-      if (SURF[cur].bad && (gs < 0 || SURF[gs].bad)) {
-        let bd = 1e9;
-        for (const [j] of EDGE[cur]) {
-          const s = SURF[j],
-            d = Math.max(0, s.x1 - p.x, p.x - s.x2) + (q ? Math.abs(q.x - (s.x1 + s.x2) / 2) * 0.15 : 0);
-          if (!s.bad && d < bd) {
-            bd = d;
-            gs = j;
-            gx = clamp(p.x, s.x1 + 26, s.x2 - 26);
-          }
-        }
-      } else if (gs >= 0 && SURF[gs].bad) gs = -1;
-    }
+    /* nobody follows an enemy down into the toxic */
+    if (gs >= 0 && SURF[gs].bad) gs = -1;
     a.gx = gx;
-    if (gs !== a.goal || !a.path.length || cur !== a.last) {
+    /* with toxic below nobody changes his mind in the air */
+    if (!(POOL.length && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
       a.goal = gs;
       a.path = gs >= 0 && cur >= 0 ? route(cur, gs) || [] : [];
       a.last = cur;
@@ -1814,6 +1802,7 @@ function bot(p, dt) {
   /* moving */
   n.mx = 0;
   const S = cur >= 0 ? SURF[cur] : null;
+  const deep = cur >= 0 && SURF[cur].bad;
   let nx = a.path.length ? SURF[a.path[0]] : null;
   if (nx && S === nx && p.g) {
     a.path.shift();
@@ -1879,7 +1868,7 @@ function bot(p, dt) {
           sx = L ? nx.x1 - 22 : nx.x2 + 22;
         n.mx = Math.abs(sx - p.x) > 8 ? Math.sign(sx - p.x) : 0;
       } else n.mx = Math.abs(tx - p.x) > 8 ? Math.sign(tx - p.x) : 0;
-      if (p.vy > -60 && p.y > nx.y - 14 && p.air > 0 && a.jt <= 0.05) {
+      if (p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
         n.jump = true;
         a.jt = 0.25;
       }
@@ -1922,10 +1911,12 @@ function bot(p, dt) {
   if (p.orb >= need(p) && ((a.los && a.dist < 520) || p.hp < p.max * 0.5) && rnd() < dt * 2) n.pow = true;
   if (a.br > 0 && p.g && !a.heal && !a.los) n.mx = 0;
   /* over the pit: steer for a ledge, or ride the fan */
-  if (!p.g && cur < 0 && Math.abs(p.x - CX) < 200 && (!nx || (p.y > nx.y + 30 && p.air < 1) || p.y > 735)) {
+  const gap0 = cur < 0 ? Math.abs(p.x - CX) < 200 : SURF[cur].bad;
+  if (!p.g && gap0 && (!nx || (p.y > nx.y + 30 && p.air < 1) || p.y > 735)) {
     let b = null,
       bd = 1e9;
     for (const s of SURF) {
+      if (s.bad) continue;
       const d = Math.max(0, s.x1 - p.x, p.x - s.x2) + Math.max(0, p.y - (p.air ? 100 : -6) - s.y) * 30;
       if (d < bd) {
         bd = d;
@@ -1934,11 +1925,11 @@ function bot(p, dt) {
     }
     if (b) n.mx = Math.sign((b.x1 + b.x2) / 2 - p.x);
   }
-  if (!p.g && p.y > 735 && p.vy > 0 && cur < 0) {
+  if (!p.g && p.y > (PIT ? 735 : 690) && p.vy > 0 && gap0) {
     if (p.air > 0 && a.jt <= 0) {
       n.jump = true;
       a.jt = 0.3;
-    } else if (p.st >= DCOST[kit(p, 0)] && n.mx && p.y < 792 && p.y > 742) n.dash = n.mx;
+    } else if (p.st >= DCOST[kit(p, 0)] && n.mx && p.y < 792 && p.y > (PIT ? 742 : 700)) n.dash = n.mx;
   }
   if (
     q &&
@@ -1964,6 +1955,15 @@ function bot(p, dt) {
       n.mx = d;
       if (p.st >= DCOST[kit(p, 0)] && e > 190 && rnd() < dt * (1 + p.sk * 3)) n.dash = d;
     } else if (rnd() < dt * 3) n.jump = true;
+  }
+  /* never just walk or dash off a ledge into the toxic. A jump to the next place is fine */
+  if (POOL.length && p.g && S && !n.jump) {
+    const d = n.dash || n.mx,
+      e = d > 0 ? S.x2 - p.x : p.x - S.x1;
+    if (d && e < (n.dash ? 200 : 16) && SURF[under({ x: d > 0 ? S.x2 + 30 : S.x1 - 30, y: S.y + 4, g: false })]?.bad) {
+      n.dash = 0;
+      if (e < 16) nx ? (n.jump = a.jt <= 0) && (a.jt = 0.3) : (n.mx = a.str = -d);
+    }
   }
   /* shooting */
   const [sx, sy] = shoulder(p);
@@ -2093,15 +2093,12 @@ function tick(dt) {
         }
       }
     }
-    /* standing in the toxic burns 12% of your health a second. Whoever put you there gets the kill */
-    if (!G.cl && POOL.length && p.inv <= 0 && inPool(p)) {
-      p.tox = (p.tox || 0) - dt;
-      if (p.tox <= 0) {
-        p.tox = 0.25;
-        const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
-        hit(p, Math.round(p.max * 0.03), by && by.team !== p.team ? by : null, 0, 0);
-        if (p.dead) continue;
-      }
+    /* the toxic kills at once. Whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
+    if (!G.cl && POOL.length && p.inv <= 0 && G.state !== 'end' && inPool(p)) {
+      const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
+      emit('tox', { x: p.x, y: p.y, p });
+      die(p, by && by.team !== p.team ? by : null);
+      continue;
     }
     if (p.poi > 0) {
       p.poi -= dt;

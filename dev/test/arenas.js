@@ -6,7 +6,7 @@ const secs = +process.argv[2] || 20, rnd = (n) => (Math.random() * n) | 0;
 let bad = 0;
 MAPS.forEach((M, m) => {
   setMap(m);
-  const hs = SURF.map((s, i) => i).filter((i) => SURF[i].y < 1000 && SURF[i].r.x > 0 && SURF[i].r.x + SURF[i].r.w < 3660);
+  const hs = SURF.map((s, i) => i).filter((i) => !SURF[i].bad && SURF[i].y < 1000 && SURF[i].r.x > 0 && SURF[i].r.x + SURF[i].r.w < 3660);
   const no = [];
   for (const a of hs) for (const b of hs) if (a !== b && !route(a, b)) no.push([a, b].map((i) => SURF[i].x1 + ',' + SURF[i].y).join('->'));
   if (no.length) { bad++; console.log(M.id, 'NO WAY', no.length, no.slice(0, 8)); }
