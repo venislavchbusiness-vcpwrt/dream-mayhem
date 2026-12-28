@@ -209,48 +209,126 @@ const W = 3660,
   H = 1040,
   CX = W / 2,
   FAN = 1000;
-const half = [
-  // x,y,w,h,kind  s=solid b=boiler p=one-way platform. Mirrored for the red side. One level is about 120, one jump
-  [0, -400, 70, 1500, 's'],
-  [70, 695, 820, 405, 's'],
-  [890, 575, 410, 525, 's'],
-  [1300, 675, 350, 425, 's'],
-  [90, 445, 270, 120, 'b'],
-  [545, 575, 150, 24, 'p'],
-  [655, 285, 86, 150, 's'],
-  [882, 460, 110, 24, 'p'],
-  [1096, 456, 110, 24, 'p'],
-  [836, 342, 106, 24, 'p'],
-  [844, 222, 106, 24, 'p'],
-  [1046, 226, 92, 84, 's'],
-  [1226, 222, 108, 24, 'p'],
-  [1424, 560, 142, 24, 'p'],
-  [1444, 338, 92, 84, 's'],
-  [1478, 220, 146, 24, 'p'],
-  [1650, 785, 84, 22, 'p'],
+/* Every arena is mirrored: only the blue half is written down. x,y,w,h,kind  s=solid b=boiler p=one-way platform. One level is about 120, one jump.
+   mid: the platform in the middle (the hill). pick: [x, y, 0 health 1 orbs], mirrored too. pool: toxic, [x, y of the surface, w], mirrored.
+   fan: the launch fan in the pit. The plant is the all-round one, every other arena is made for one way to fight */
+const MAPS = [
+  {
+    id: 'plant',
+    name: 'The plant',
+    fan: true,
+    mid: 610,
+    half: [
+      [0, -400, 70, 1500, 's'],
+      [70, 695, 820, 405, 's'],
+      [890, 575, 410, 525, 's'],
+      [1300, 675, 350, 425, 's'],
+      [90, 445, 270, 120, 'b'],
+      [545, 575, 150, 24, 'p'],
+      [655, 285, 86, 150, 's'],
+      [882, 460, 110, 24, 'p'],
+      [1096, 456, 110, 24, 'p'],
+      [836, 342, 106, 24, 'p'],
+      [844, 222, 106, 24, 'p'],
+      [1046, 226, 92, 84, 's'],
+      [1226, 222, 108, 24, 'p'],
+      [1424, 560, 142, 24, 'p'],
+      [1444, 338, 92, 84, 's'],
+      [1478, 220, 146, 24, 'p'],
+      [1650, 785, 84, 22, 'p'],
+    ],
+    pick: [
+      [889, 342, 0],
+      [1280, 222, 1],
+      [620, 575, 1],
+    ],
+    pool: [],
+  },
+  {
+    /* close fights: walls cut the long views, and the low ground is toxic, so a push, a hook or a rocket can win a fight */
+    id: 'toxic',
+    name: 'Toxic',
+    fan: false,
+    mid: 610,
+    half: [
+      [0, -400, 70, 1500, 's'],
+      [70, 695, 560, 405, 's'],
+      [630, 840, 380, 260, 's'],
+      [1010, 695, 420, 405, 's'],
+      [1430, 840, 400, 260, 's'],
+      [90, 445, 270, 120, 'b'],
+      [470, 575, 120, 24, 'p'],
+      [765, 695, 110, 24, 'p'],
+      [600, 335, 86, 130, 's'],
+      [730, 455, 130, 24, 'p'],
+      [905, 575, 110, 24, 'p'],
+      [900, 325, 90, 140, 's'],
+      [1035, 455, 100, 24, 'p'],
+      [1170, 575, 100, 120, 's'],
+      [1165, 325, 110, 120, 's'],
+      [1310, 455, 100, 24, 'p'],
+      [1340, 575, 100, 24, 'p'],
+      [1440, 315, 86, 150, 's'],
+      [1540, 455, 110, 24, 'p'],
+      [1530, 695, 110, 24, 'p'],
+      [1600, 325, 110, 24, 'p'],
+      [1760, 390, 70, 70, 's'],
+    ],
+    pick: [
+      [1095, 695, 0],
+      [820, 695, 1],
+      [1655, 325, 1],
+    ],
+    pool: [
+      [630, 800, 380],
+      [1430, 800, 400],
+    ],
+  },
 ];
-const R = [];
-for (const [x, y, w, h, k] of half) {
-  R.push({ x, y, w, h, k, t: 0 });
-  R.push({ x: W - x - w, y, w, h, k, t: 1 });
-}
-R.push({ x: CX - 114, y: 610, w: 228, h: 26, k: 'p', t: 2 });
-const SOLID = R.filter((r) => r.k !== 'p'),
-  PLAT = R.filter((r) => r.k === 'p');
-const SURF = R.filter((r) => r.y > 0).map((r) => ({ x1: r.x, x2: r.x + r.w, y: r.y, s: r.k !== 'p', r }));
-const PICK = [
-  [889, 342, 0],
-  [1280, 222, 1],
-  [620, 575, 1],
-]
-  .flatMap((q) => [q, [W - q[0], q[1], q[2]]])
-  .concat([[CX, 610, 2]])
-  .map(([x, y, k]) => ({ x, y: y - (k ? 30 : 24), k, t: 0 }));
+const R = [],
+  SOLID = [],
+  PLAT = [],
+  SURF = [],
+  PICK = [],
+  DECK = [],
+  SPOT = [],
+  POOL = [],
+  EDGE = [];
+/* HILL: the middle platform's number in SURF. HY: how high it is. PIT: is there a launch fan */
+let PER = null,
+  MAP = -1,
+  HILL = -1,
+  HY = 610,
+  PIT = true;
 /* red barrels: shoot one and it takes everyone on the other side near it */
 const BAR = [].flatMap((q) => [q, [W - q[0], q[1]]]).map(([x, y]) => ({ x, y, hp: 120, t: 0 }));
-const DECK = PLAT.filter((r) => r.t !== 2),
-  SPOT = [];
-for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
+function setMap(i) {
+  if (!MAPS[i]) i = 0;
+  if (i === MAP) return;
+  MAP = i;
+  const M = MAPS[i];
+  for (const l of [R, SOLID, PLAT, SURF, PICK, DECK, SPOT, POOL, EDGE]) l.length = 0;
+  HY = M.mid;
+  PIT = M.fan;
+  PER = null;
+  for (const [x, y, w, h, k] of M.half) {
+    R.push({ x, y, w, h, k, t: 0 });
+    R.push({ x: W - x - w, y, w, h, k, t: 1 });
+  }
+  R.push({ x: CX - 114, y: HY, w: 228, h: 26, k: 'p', t: 2 });
+  for (const r of R) (r.k === 'p' ? PLAT : SOLID).push(r);
+  for (const r of R) if (r.y > 0) SURF.push({ x1: r.x, x2: r.x + r.w, y: r.y, s: r.k !== 'p', r });
+  HILL = SURF.findIndex((q) => q.r.t === 2);
+  for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY, 2]]))
+    PICK.push({ x, y: y - (k ? 30 : 24), k, t: 0 });
+  for (const [x, y, w] of M.pool) POOL.push({ x, y, w, t: 0 }, { x: W - x - w, y, w, t: 1 });
+  for (const s of SURF) s.bad = POOL.some((q) => q.x < s.x2 && q.x + q.w > s.x1 && s.y > q.y);
+  for (const r of PLAT) if (r.t !== 2) DECK.push(r);
+  for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
+  EDGE.push(...edges());
+}
+/* is he standing in the toxic */
+const inPool = (p) => POOL.some((q) => p.y > q.y + 6 && p.x > q.x && p.x < q.x + q.w);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)),
   lerp = (a, b, t) => a + (b - a) * t;
@@ -261,7 +339,7 @@ const angd = (a, b) => {
   return d;
 };
 /* bot route map: which surface can be reached from which */
-const EDGE = SURF.map((A, i) => {
+const edges = () => SURF.map((A, i) => {
   const out = [];
   SURF.forEach((B, j) => {
     if (i === j) return;
@@ -288,7 +366,7 @@ const EDGE = SURF.map((A, i) => {
       for (const C of SURF)
         if (C !== A && C !== B && C.s && C.x1 < b - 2 && C.x2 > a + 2 && C.y < top - 150 && C.r.y + C.r.h > top) ok = false;
     }
-    if (ok) out.push([j, Math.hypot((A.x1 + A.x2 - B.x1 - B.x2) / 2, up) + 70 + (up > 120 ? 60 : 0)]);
+    if (ok) out.push([j, Math.hypot((A.x1 + A.x2 - B.x1 - B.x2) / 2, up) + 70 + (up > 120 ? 60 : 0) + (B.bad ? 900 : 0)]);
   });
   return out;
 });
@@ -341,9 +419,9 @@ const blocked = (x0, y0, x1, y1, ig) => {
   for (const r of SOLID) if (r !== ig && seg(x0, y0, x1, y1, r.x, r.y, r.w, r.h) <= 1) return true;
   return false;
 };
+setMap(0);
 /* ---------- game state. Every fighter is driven only by its `in`, so a second phone can drive one later ---------- */
-const HILL = SURF.findIndex((q) => q.r.t === 2),
-  inHill = (p) => !p.dead && Math.abs(p.x - CX) < 122 && p.y < 640 && p.y > 440;
+const inHill = (p) => !p.dead && Math.abs(p.x - CX) < 122 && p.y < HY + 30 && p.y > HY - 170;
 const G = {
   mode: 'tdm',
   Z: { own: -1, by: -1, pr: 0, ac: 0, con: false },
@@ -496,7 +574,9 @@ function spawn(p) {
 /* how good the bots are, 0 to 1. Normal also moves a little with your last results */
 let ADAPT = 0;
 const SK = () => clamp([0.14, 0.42, 0.84][G.diff] + (G.diff === 1 ? ADAPT : 0), 0.05, 1);
-function start(cls, diff, demo, load, mode = 'tdm', friends = []) {
+function start(cls, diff, demo, load, mode = 'tdm', friends = [], map = 0) {
+  setMap(map);
+  G.map = MAP;
   G.P = [];
   G.B = [];
   G.S = [];
@@ -897,7 +977,7 @@ function hill(dt) {
       Z.pr = 0;
       Z.by = -1;
       Z.ac = 0;
-      emit('cap', { team: w, x: CX, y: 540 });
+      emit('cap', { team: w, x: CX, y: HY - 70 });
     }
   } else if (!Z.con && w < 0) Z.pr = Math.max(0, Z.pr - dt / T.CAPT);
   else if (w === Z.own) Z.pr = 0;
@@ -1449,7 +1529,7 @@ function move(p, dt) {
     p.coy = 0.3;
     p.ph += ((Math.abs(p.vx) * dt) / (c.big ? 31 : 33)) * (Math.sign(p.vx) === p.face || !p.vx ? 1 : -1);
   } else p.coy -= dt;
-  if (p.y > FAN - 6 && p.vy > 0 && Math.abs(p.x - CX) < 200) {
+  if (PIT && p.y > FAN - 6 && p.vy > 0 && Math.abs(p.x - CX) < 200) {
     p.y = FAN - 6;
     p.vy = -1255;
     p.air = 1;
@@ -1461,7 +1541,6 @@ function move(p, dt) {
   if (p.lau > 0) p.lau -= dt;
 }
 /* ---------- bots ---------- */
-let PER = null;
 const perches = () => {
   if (!PER) {
     PER = [];
@@ -1997,6 +2076,16 @@ function tick(dt) {
           p.hp += h;
           emit('mend', { x: p.x, y: p.y - 80, n: Math.round(h), p });
         }
+      }
+    }
+    /* standing in the toxic burns 12% of your health a second. Whoever put you there gets the kill */
+    if (!G.cl && POOL.length && p.inv <= 0 && inPool(p)) {
+      p.tox = (p.tox || 0) - dt;
+      if (p.tox <= 0) {
+        p.tox = 0.25;
+        const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
+        hit(p, Math.round(p.max * 0.03), by && by.team !== p.team ? by : null, 0, 0);
+        if (p.dead) continue;
       }
     }
     if (p.poi > 0) {
