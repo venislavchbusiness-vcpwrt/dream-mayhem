@@ -40,7 +40,7 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 ## Numbers worth knowing
 - Distances in px of the world: 3660 wide, floors 120 apart. Run 222 px/s, jump 616 px/s up (148 px high), gravity 1283, faster fall after a jump, floaty after the second one. Dash 180 px.
 - Health 625 (sniper) to 1688 (flamethrower). Full arrow 250, full sniper shot 375, shotgun blast 213, minigun 13 a bullet at 20 a second.
-- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes, with a call at 10 points left. Respawn 8 s, 3 s protected. The MVP (`mvp` in `game.js`) is the best player of the match even if his team lost: kills x 2 + assists - deaths. MVPs are counted next to the wins, per merc or per friend (`tally`). It does not turn a loss into a win.
+- Deathmatch 20 kills or 4 minutes (both his choice; whoever leads when the clock runs out wins). Level at 0:00: the next kill (or point) wins, so there are no draws. The last minute is called out, the last ten seconds are counted (`clock` in `game.js`). He wants urgency, not a longer match. King of the hill 100 points or 5 minutes, with a call at 10 points left. Respawn 8 s, 3 s protected. The MVP (`mvp` in `game.js`) is the best player of the match even if his team lost: the most points for work done (`PTS`, `earn`, `blame` in `rules.js`), not for the last bullet, compared with what his merc usually makes (`PAR`). The host counts, the points travel in the snapshot. Changed a merc's strength or added one? Measure `PAR` again with `node mvp.js 200 tdm par`, and `koth`. MVPs are counted next to the wins, per merc or per friend (`tally`). It does not turn a loss into a win.
 - A sentry lasts 30 s. Orb powers cost 30 or 35. A kill drops 3 orbs or more.
 - Shots pass the thin platforms, only solid ground stops them.
 
@@ -57,6 +57,7 @@ In `dev/test`, fast, need only node:
 - `node balance.js 60 .5` why each merc wins or loses. Healthy: everyone about 43 to 57 %
 - `node fairness.js 50 .2 1 tdm` a weak player on Normal should win 50 to 65 % (`0` Easy, `2` Hard, `koth` for the hill)
 - `node giveup.js` hurt bots must not stand around in plain sight (he noticed it)
+- `node mvp.js 120 tdm` (or `koth`) does the MVP go to the one who played best, `node cheat.js` tricks that must not pay
 - `node annoy.js 20` spawn deaths, pile-ups, failed retreats
 - `node clock.js` the end of a match: the leader wins, level goes on until somebody scores
 - `node noaim.js` proves nothing bends the aim

@@ -3168,10 +3168,29 @@ $('back').onclick = () => {
   music('menu');
   show('menu');
 };
-/* the best player of the match, whoever won it. Level: more kills, fewer deaths, then the winning side. Both phones must pick the same one */
+/* the best player of the match, whoever won it: the most points (PTS in rules.js). Level: more kills, fewer deaths. Both phones must
+   pick the same one, so only what the host sends is used */
+const pts = (p) => Math.max(0, Math.round(p.pt));
 function mvp() {
-  const v = (p) => (p.k * 2 + p.a - p.d) * 1e6 + p.k * 1e4 - p.d * 100 + (G.score[p.team] > G.score[1 - p.team] ? 10 : 0) - p.i;
+  const v = (p) => Math.round(p.pt) * 1e4 + p.k * 100 - p.d;
   return [...G.P].sort((x, y) => v(y) - v(x))[0];
+}
+/* what he was best at, two things at most */
+function why(b) {
+  const f10 = (x) => Math.round(x * 10),
+    top = (f, min) => f10(f(b)) >= min * 10 && G.P.every((p) => p === b || f10(f(p)) < f10(f(b))),
+    n = Math.round(b.did.save);
+  return [
+    top((p) => p.did.deal, 1) && 'most damage',
+    top((p) => p.k, 1) && 'most kills',
+    n > 1 && n + ' saves',
+    G.mode === 'koth' && top((p) => p.did.hill, 10) && 'longest on the hill',
+    top((p) => p.did.mend, 0.8) && 'healed the team',
+    top((p) => -p.d, -99) && 'fewest deaths',
+  ]
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(', ');
 }
 /* wins, losses and MVPs are kept for each friend, or for each merc when you play alone: [wins, losses, your MVPs, his MVPs] */
 function tally(a, b, best) {
@@ -3213,7 +3232,9 @@ function ended() {
   const best = mvp(),
     r = $('rows');
   $('tally').textContent = tally(a, b, best);
-  $('mvp').hidden = best !== G.me;
+  const w = why(best);
+  $('mvp').className = best === G.me ? 'me' : '';
+  $('mvp').textContent = (best === G.me ? "You're the MVP" : best.name + ' is the MVP') + (w ? ': ' + w : '');
   r.textContent = '';
   const row = (q, cl) => {
     const d = document.createElement('div');
@@ -3225,14 +3246,14 @@ function ended() {
     }
     r.append(d);
   };
-  row(['Blue ' + G.score[0], 'K', 'A', 'D'], 'h');
-  row(['Red ' + G.score[1], 'K', 'A', 'D'], 'h');
-  const s = (t) => G.P.filter((p) => p.team === t).sort((x, y) => y.k - x.k),
+  row(['Blue ' + G.score[0], 'K', 'A', 'D', 'Score'], 'h');
+  row(['Red ' + G.score[1], 'K', 'A', 'D', 'Score'], 'h');
+  const s = (t) => G.P.filter((p) => p.team === t).sort((x, y) => y.pt - x.pt),
     A = s(0),
     B = s(1);
   for (let i = 0; i < 3; i++)
     for (const p of [A[i], B[i]])
-      row([p.name, p.k, p.a, p.d], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''));
+      row([p.name, p.k, p.a, p.d, pts(p)], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''));
   show('end');
 }
 const demoM = CLS.map((_, i) => ({
@@ -3710,6 +3731,11 @@ function hostAdopt() {
       .find(([t, i]) => G.P[t * 3 + i] !== G.me && (!G.P[t * 3 + i].hum || G.P[t * 3 + i].bot));
     if (!seat) continue;
     const p = G.P[seat[0] * 3 + seat[1]];
+    /* somebody new does not get what the bot in his seat has done. Somebody who comes back keeps his own */
+    if (p.name !== String(q.presence.n || 'Friend').slice(0, 12) + ' (bot)') {
+      p.k = p.a = p.d = p.pt = 0;
+      for (const k of STAT) p.did[k] = 0;
+    }
     p.bot = false;
     p.hum = true;
     p.name = String(q.presence.n || 'Friend').slice(0, 12);
@@ -3994,6 +4020,8 @@ function hostSend() {
       r0(p.st * 10),
       p.ep,
       p.by ? pi(p.by) : -1,
+      r0(p.pt),
+      STAT.map((k) => r0(p.did[k] * 10)),
     ]),
     S: G.S.map((o) => [
       SPOT.indexOf(o.spot),
@@ -4020,6 +4048,11 @@ function hostSend() {
   if (j.length > top) S.O = [];
   NET.bytes = Math.max(NET.bytes, j.length);
   NR.presence({ S }).catch(() => {});
+}
+/* guest: the points as the host counts them */
+function points(p, r) {
+  p.pt = clamp(+r[21] || 0, -9999, 9999);
+  STAT.forEach((k, i) => (p.did[k] = clamp(+(r[22] || [])[i] || 0, 0, 9999) / 10));
 }
 /* guest: hears snapshots */
 function guestHears() {
@@ -4101,6 +4134,7 @@ function guestHears() {
     m.k = r[15];
     m.d = r[16];
     m.a = r[17];
+    points(m, r);
     if (r[19] !== m.ep) {
       const nx = m.next;
       m.cls = r[13];
@@ -4383,6 +4417,7 @@ function guestTick(dt) {
       p.k = b[15];
       p.d = b[16];
       p.a = b[17];
+      points(p, b);
       p.st = a[18] / 10;
       const f = a[5];
       p.face = f & 1 ? 1 : -1;

@@ -378,6 +378,36 @@ const NAMES = [
   ['Gosho', 'Pesho', 'Mitko'],
   ['Tosho', 'Vanko', 'Stamat'],
 ];
+/* ---------- who played best ----------
+   Points for the MVP, for work and not for the last bullet. One full enemy health bar of damage is 1.
+   deal: damage, even if he gets away. share: split between everybody who hurt him, by damage, when he dies. last: the last hit.
+   save: he had just hurt a teammate who is nearly dead. shut: he was on a streak of 3 or more. mend: healing a teammate, per full bar.
+   hill: a second on the hill. wreck: a whole sentry shot down. help: stunned or pushed him for the killer, without damage. die: a death.
+   PAR is what each merc makes in an average match of LONG seconds, above the lowest one (dev/test/mvp.js measures it), taken off bit by bit while he is played, so a
+   great sniper beats an average shotgun, and changing the merc in the last second gains nothing. Measured on bots */
+const PTS = { deal: 40, share: 40, last: 20, save: 20, shut: 20, mend: 40, hill: 0.5, wreck: 10, help: 10, die: -50 },
+  PAR = { tdm: [132, 15, 131, 137, 76, 0], koth: [139, 12, 91, 65, 0, 18] },
+  LONG = { tdm: 236, koth: 172 },
+  STAT = ['deal', 'save', 'mend', 'hill'];
+function earn(p, k, n = 1) {
+  if (G.state !== 'play' || G.cl) return;
+  p.pt += PTS[k] * n;
+  if (k in p.did) p.did[k] += n;
+}
+/* who hurt him in this life. What he has healed since is taken off everybody's part, so old scratches earn nothing */
+function blame(v, n, src) {
+  const m = v.cr || (v.cr = new Map()),
+    gone = v.max - v.hp;
+  let sum = 0;
+  for (const q of m.values()) sum += q.n;
+  if (sum > gone) for (const q of m.values()) q.n *= gone / sum;
+  if (!src || src === v || src.sen) return;
+  const q = m.get(src) || { n: 0, t: 0 };
+  q.n += n;
+  q.t = G.t;
+  m.set(src, q);
+  earn(src, 'deal', n / v.max);
+}
 function mk(i, team, cls, bot) {
   return {
     i,
@@ -391,6 +421,8 @@ function mk(i, team, cls, bot) {
     k: 0,
     d: 0,
     a: 0,
+    pt: 0,
+    did: { deal: 0, save: 0, mend: 0, hill: 0 },
     in: newIn(),
     ai: { t: 0, path: [], goal: -1, stuck: 0, wob: 0, hold: 0, str: 1, jt: 0 },
     streak: 0,
@@ -452,6 +484,7 @@ function spawn(p) {
     ph: 0,
     rec: 0,
     hits: {},
+    cr: null,
     land: 0,
     tick: 0,
   });
@@ -527,6 +560,8 @@ function hit(v, dmg, src, kx, ky, big) {
     src.stun = Math.max(src.stun, 1);
     hit(src, 88, v, 0, 0, true);
     emit('zap', { x: src.x, y: cy(src), r: 60 });
+    /* two shock skins: the shock can bounce back and finish him in here. One death must count once */
+    if (v.dead || G.state === 'end') return;
   }
   if (v.bub > 0) {
     const a = Math.min(v.bub, dmg);
@@ -536,6 +571,7 @@ function hit(v, dmg, src, kx, ky, big) {
     if (v.bub <= 0) v.bubT = 0;
     if (dmg <= 0) return;
   }
+  blame(v, Math.min(dmg, v.hp), src);
   v.hp -= dmg;
   v.hurt = 0;
   v.flash = 0.09;
@@ -610,6 +646,7 @@ function fields(dt) {
         if (go && !G.cl && (f.k === 'storm' || f.k === 'hf') && v.hp < v.max) {
           const h = Math.min(v.max * (f.k === 'hf' ? 0.05 : 0.025), v.max - v.hp);
           v.hp += h;
+          if (f.p && f.p !== v) earn(f.p, 'mend', h / v.max);
           v.hAcc = (v.hAcc || 0) + h;
           if (v.hAcc > v.max * 0.05) {
             emit('mend', { x: v.x, y: v.y - 80, n: Math.round(v.hAcc), p: v });
@@ -647,6 +684,7 @@ function fields(dt) {
 }
 function hitS(o, dmg, src) {
   if (G.cl || o.dead || G.state === 'end') return;
+  if (src?.did && src.team !== o.team) earn(src, 'wreck', Math.max(0, Math.min(dmg, o.hp)) / o.max);
   o.hp -= dmg;
   o.hurt = 0;
   emit('dmg', { x: o.x, y: o.y - 16, n: dmg, v: o, src });
@@ -745,6 +783,7 @@ function sentries(dt) {
         if (p.team === o.team && !p.dead && Math.hypot(p.x - o.x, cy(p) - c[1]) < 185 && p.hp < p.max) {
           const h = Math.min(p.max * 0.17, p.max - p.hp);
           p.hp += h;
+          if (o.own !== p) earn(o.own, 'mend', h / p.max);
           emit('mend', { x: p.x, y: p.y - 80, n: Math.round(h), p });
         }
     }
@@ -793,6 +832,19 @@ function die(v, src) {
   v.pull = null;
   v.by = src && src !== v ? src : null;
   const s = v.by;
+  earn(v, 'die');
+  if (v.cr) {
+    let sum = 0;
+    for (const q of v.cr.values()) sum += q.n;
+    if (sum > 0) for (const [q, w] of v.cr) earn(q, 'share', w.n / sum);
+  }
+  if (s && s.pt !== undefined) {
+    earn(s, 'last');
+    if (v.stk >= 3) earn(s, 'shut');
+    if (G.P.some((q) => q !== s && q.team === s.team && !q.dead && q.hp < q.max * 0.35 && G.t - (q.cr?.get(v)?.t ?? -9) < 3)) earn(s, 'save');
+  }
+  if (s) for (const q of G.P) if (q !== s && q.team === s.team && !v.cr?.has(q) && G.t - (v.hits[q.team * 3 + q.i] ?? -9) < 6) earn(q, 'help');
+  v.cr = null;
   emit('die', { x: v.x, y: cy(v), v, src: s });
   orbs(v.x, cy(v), Math.min(12, 3 + (v.stk || 0)));
   if (G.mode === 'tdm') G.score[1 - v.team]++;
@@ -1894,6 +1946,11 @@ function tick(dt) {
     }
   } else if (G.state === 'demo' && G.mode === 'koth') hill(dt);
   if (G.state === 'demo' && (G.score[0] > 90 || G.score[1] > 90)) G.score = [0, 0];
+  if (G.state === 'play' && !(G.ready > 0) && !G.cl)
+    for (const p of G.P) {
+      p.pt -= (PAR[G.mode][p.cls] / LONG[G.mode]) * dt;
+      if (G.mode === 'koth' && inHill(p)) earn(p, 'hill', dt);
+    }
   for (const p of G.P) {
     if (p.dead) {
       p.dead -= dt;
