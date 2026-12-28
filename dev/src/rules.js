@@ -1784,6 +1784,21 @@ function bot(p, dt) {
       gs = under({ x: a.ex, y: a.ey, g: false });
       gx = a.ex;
     }
+    /* the toxic: nobody follows an enemy down into it, and whoever is in it takes the nearest way out */
+    if (POOL.length && cur >= 0) {
+      if (SURF[cur].bad && (gs < 0 || SURF[gs].bad)) {
+        let bd = 1e9;
+        for (const [j] of EDGE[cur]) {
+          const s = SURF[j],
+            d = Math.max(0, s.x1 - p.x, p.x - s.x2) + (q ? Math.abs(q.x - (s.x1 + s.x2) / 2) * 0.15 : 0);
+          if (!s.bad && d < bd) {
+            bd = d;
+            gs = j;
+            gx = clamp(p.x, s.x1 + 26, s.x2 - 26);
+          }
+        }
+      } else if (gs >= 0 && SURF[gs].bad) gs = -1;
+    }
     a.gx = gx;
     if (gs !== a.goal || !a.path.length || cur !== a.last) {
       a.goal = gs;
