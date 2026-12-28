@@ -70,6 +70,8 @@ static void ibc(float x,float y,float w,float h){y=-y;float cx=x+w/2;B(cx,y-h/2,
 static void housing(float x,float y,float w,float h,int m){y=-y;float cx=x+w/2;B(cx,y-h/2-1,-2,w/2-1,h/2-2,25,2,m);lid(x,y,w,-2,29);for(int i=0;i<2;i++){B(cx,i?y-h+4.5f:y-9,24.5f,w/2,4.5f,3,1,RUST);B(i?x+w-4.5f:x+4.5f,y-h/2-2,24.5f,4.5f,h/2-3,3,1,RUST);}
  CZ(cx,y-h*.52f,24,3.4f,35,1,STEEL);CZ(cx,y-h*.52f,25.5f,3,30,.6f,BLK);for(int i=0;i<6;i++){float a=i*1.0472f+.3f,c=cosf(a),s=sinf(a);C(cx+c*8,y-h*.52f+s*8,27,cx+c*23-s*7,y-h*.52f+s*23+c*7,27,4.2f,DARKM);}CZ(cx,y-h*.52f,29,3,7.5f,1.4f,BRASS);for(int i=0;i<3;i++)B(cx,y-h*.52f+(i-1)*15,31.5f,i==1?30:26,1,1,.4f,STEEL);for(int i=0;i<4;i++)S(i%2?x+w-5:x+5,i/2?y-9:y-h+5,28.5f,2.2f,STEEL);}
 int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.36f,.80f,.62f));FILL=nrm(V(.7f,.2f,.7f));float ppu=atof(v[2]);int S_=atoi(v[3]);char n[99];pixhook=ph;sd=11;
+ /* the moving platform on its own, 120 wide, 10 px of air around it, 12 above */
+ deck2(1770,725,120,0,1);sprintf(n,"%s/lift.raw",v[1]);render(n,map,mt2,1760,-775,140,62,ppu,-60,60,.16f,S_,46);if(c>4)return 0;np=0;nd=0;sd=11;
  for(int i=0;i<2;i++){int pt=i?PAINTR:PAINTB;
   ground(XX(-10,80),-420,80,1600,1,pt,0,0);ground(XX(70,560),695,560,405,0,pt,i,!i);ground(XX(1010,420),695,420,405,0,pt,1,1);basin(XX(630,380),XX(630,380)+380);vessel(XX(90,270),445,270,120,pt);
   float d[][4]={{470,575,120,0},{765,695,110,1},{730,455,130,0},{905,575,110,0},{1035,455,100,0},{1310,455,100,0},{1340,575,100,0},{1540,455,110,0},{1530,695,110,1},{1600,325,110,0}};for(int j=0;j<10;j++)deck2(XX(d[j][0],d[j][2]),d[j][1],d[j][2],0,d[j][3]);

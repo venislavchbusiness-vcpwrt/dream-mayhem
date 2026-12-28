@@ -283,6 +283,8 @@ const MAPS = [
       [630, 800, 380],
       [1430, 800, 400],
     ],
+    /* the moving platform, low over the toxic in the middle: from x0 to x1 (its left edge), t seconds each way, orbs on it */
+    lift: { x0: 1655, x1: 1885, y: 725, w: 120, t: 5 },
   },
 ];
 const R = [],
@@ -299,7 +301,8 @@ let PER = null,
   MAP = -1,
   HILL = -1,
   HY = 610,
-  PIT = true;
+  PIT = true,
+  LIFT = null;
 /* red barrels: shoot one and it takes everyone on the other side near it */
 const BAR = [].flatMap((q) => [q, [W - q[0], q[1]]]).map(([x, y]) => ({ x, y, hp: 120, t: 0 }));
 function setMap(i) {
@@ -321,15 +324,37 @@ function setMap(i) {
   HILL = SURF.findIndex((q) => q.r.t === 2);
   for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY, 2]]))
     PICK.push({ x, y: y - (k ? 30 : 24), k, t: 0 });
+  LIFT = null;
+  if (M.lift) {
+    const q = M.lift,
+      l = { x: q.x0, y: q.y, w: q.w, h: 24, k: 'p', t: 3 };
+    R.push(l);
+    PLAT.push(l);
+    SURF.push({ x1: l.x, x2: l.x + l.w, y: l.y, s: false, r: l, mv: true });
+    PICK.push({ x: l.x + l.w / 2, y: l.y - 30, k: 1, t: 0, mv: true });
+    LIFT = { q, r: l, s: SURF[SURF.length - 1], p: PICK[PICK.length - 1], c: 0, v: 0 };
+  }
   for (const [x, y, w] of M.pool) POOL.push({ x, y, w, t: 0 }, { x: W - x - w, y, w, t: 1 });
   for (const s of SURF) s.bad = POOL.some((q) => q.x < s.x2 && q.x + q.w > s.x1 && s.y > q.y);
-  for (const r of PLAT) if (r.t !== 2) DECK.push(r);
+  for (const r of PLAT) if (r.t < 2) DECK.push(r);
   for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
   EDGE.push(...edges());
 }
+/* moves it and everybody who stands on it. Every phone does this by itself; the friend's phone follows the host's clock (LIFT.c, seconds of one round trip) */
+function lift(dt) {
+  if (!LIFT) return;
+  const { q, r, s, p } = LIFT;
+  LIFT.c = (LIFT.c + dt) % (q.t * 2);
+  const x = lerp(q.x0, q.x1, (1 - Math.cos((Math.PI * LIFT.c) / q.t)) / 2),
+    d = (LIFT.v = x - r.x);
+  for (const o of G.P) if (!o.dead && o.g && Math.abs(o.y - r.y) < 2 && o.x > r.x - 8 && o.x < r.x + r.w + 8 && mvs(o)) o.x += d;
+  r.x = s.x1 = x;
+  s.x2 = x + r.w;
+  p.x = x + r.w / 2;
+}
 /* where a bot can stand on a surface: both ends and the middle, but not inside a wall or tank that stands on it */
 const stand = (s, e) =>
-  [s.x1 + e, (s.x1 + s.x2) / 2, s.x2 - e].filter((x) => !SOLID.some((r) => r !== s.r && x > r.x - 14 && x < r.x + r.w + 14 && r.y < s.y - 4 && r.y + r.h > s.y - 70));
+  s.mv ? [] : [s.x1 + e, (s.x1 + s.x2) / 2, s.x2 - e].filter((x) => !SOLID.some((r) => r !== s.r && x > r.x - 14 && x < r.x + r.w + 14 && r.y < s.y - 4 && r.y + r.h > s.y - 70));
 /* is he standing in the toxic */
 const inPool = (p) => POOL.some((q) => p.y > q.y + 6 && p.x > q.x && p.x < q.x + q.w);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -346,6 +371,8 @@ const edges = () => SURF.map((A, i) => {
   const out = [];
   SURF.forEach((B, j) => {
     if (i === j) return;
+    /* bots only drop onto the moving platform from the middle one, and only jump back up to it */
+    if (B.mv ? i !== HILL : A.mv && j !== HILL) return;
     const up = A.y - B.y,
       gap = Math.max(0, B.x1 - A.x2, A.x1 - B.x2);
     let ok;
@@ -579,6 +606,7 @@ let ADAPT = 0;
 const SK = () => clamp([0.14, 0.42, 0.84][G.diff] + (G.diff === 1 ? ADAPT : 0), 0.05, 1);
 function start(cls, diff, demo, load, mode = 'tdm', friends = [], map = 0) {
   setMap(map);
+  if (LIFT) LIFT.c = 0;
   G.map = MAP;
   G.P = [];
   G.B = [];
@@ -1865,7 +1893,10 @@ function bot(p, dt) {
           }
         }
       } else {
-        if (gap === 0 && !S.s && p.x > nx.x1 && p.x < nx.x2) {
+        if (nx.mv) {
+          n.mx = Math.abs(tx - p.x) > 10 ? Math.sign(tx - p.x) : 0;
+          if (p.x > nx.x1 + 26 && p.x < nx.x2 - 26) n.drop = true;
+        } else if (gap === 0 && !S.s && p.x > nx.x1 && p.x < nx.x2) {
           n.drop = true;
         } else {
           const d = gap > 0 ? (nx.x1 > S.x2 ? 1 : -1) : S.x1 > nx.x1 && (p.x - S.x1 < S.x2 - p.x || S.x2 > nx.x2) ? -1 : 1;
@@ -2069,6 +2100,7 @@ function tick(dt) {
       p.pt -= (PAR[G.mode][p.cls] / LONG[G.mode]) * dt;
       if (G.mode === 'koth' && inHill(p)) earn(p, 'hill', dt);
     }
+  if (!(G.ready > 0 && G.state === 'play')) lift(dt);
   for (const p of G.P) {
     if (p.dead) {
       p.dead -= dt;
@@ -2274,6 +2306,7 @@ function stepB(dt) {
       v = null;
     /* shots fly through the thin platforms. Only solid ground stops them. Balls and traps rest on both */
     for (const r of b.t === 8 || (b.t === 10 && b.vy > 0) ? R : SOLID) {
+      if (r.t === 3) continue; // nothing thrown stays on the moving platform
       const s = seg(x0, y0, x1, y1, r.x, r.y, r.w, r.h);
       if (s < t) t = s;
     }

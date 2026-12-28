@@ -110,8 +110,8 @@ async function loadB() {
   if (fetching || ready(1)) return;
   fetching = true;
   await Promise.all(
-    Array.from({ length: 10 }, async (_, i) => {
-      const k = 'b' + i;
+    Array.from({ length: 11 }, async (_, i) => {
+      const k = i > 9 ? 'lift' : 'b' + i;
       if (IMG[k]) return;
       try {
         const q = new Image();
@@ -1950,7 +1950,7 @@ function frame(dt) {
   /* pickups: health and orb hubs */
   for (const k of PICK) {
     if (k.off) continue;
-    const y = k.y + Math.sin(t * 3 + k.x) * 4,
+    const y = k.y + Math.sin(t * 3 + (k.mv ? 0 : k.x)) * 4,
       on = k.t <= 0;
     c.globalAlpha = 1;
     if (on) {
@@ -2239,6 +2239,20 @@ function frame(dt) {
       const [mx, my] = tipOf(p) || muzzle(p);
       GS(c, p.ch >= 1 ? 'w' : 'o', mx, my, 12 + p.ch * 20, 0.9);
     }
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+  }
+  if (LIFT) {
+    /* the moving platform, with two small lamps so it is seen against the wall */
+    const { x, y, w } = LIFT.r,
+      u = x + LX;
+    if (IMG.lift) c.drawImage(IMG.lift, u - 10, y - 12, w + 20, 62);
+    else {
+      c.fillStyle = '#8aa0a7';
+      c.fillRect(u, y, w, 14);
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (const q of [14, w - 14]) GS(c, 'o', u + q, y + 30, 26, 0.4 + 0.2 * Math.sin(t * 4 + q));
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
@@ -2740,6 +2754,7 @@ function hud(c, dt) {
         c.fillRect(0, 0, w, h);
         c.fillStyle = '#7f979d';
         for (const r of R) {
+          if (r.t === 3) continue;
           const y = Math.max(0, r.y - 120);
           c.fillRect(r.x * k, y * k, r.w * k, Math.max(1.4, Math.min(r.y + r.h, H) * k - 120 * k - y * k));
         }
@@ -2751,6 +2766,10 @@ function hud(c, dt) {
       w,
       h,
     );
+  }
+  if (LIFT) {
+    c.fillStyle = '#7f979d';
+    c.fillRect(ix + (LIFT.r.x + LX) * k, iy + (LIFT.r.y - 120) * k, LIFT.r.w * k, 1.6);
   }
   for (const p of G.P)
     if (!p.dead && !(p.gh > 0 && p.team !== m.team)) {
@@ -3590,8 +3609,11 @@ function mark() {
   for (const p of G.P) ((p.lx = p.x), (p.ly = p.y));
   for (const b of G.B) ((b.lx = b.x), (b.ly = b.y));
 }
+/* how far the moving platform is between two steps, only for the picture */
+let LX = 0;
 function lead(k) {
   LEAD.length = 0;
+  LX = 0;
   if (k < 0.05) return;
   for (const [L, far] of [
     [G.P, 28],
@@ -3606,6 +3628,11 @@ function lead(k) {
       o.x += dx;
       o.y += dy;
     }
+  if (LIFT) {
+    LX = LIFT.v * k;
+    LEAD.push(LIFT.p, LIFT.p.x, LIFT.p.y);
+    LIFT.p.x += LX;
+  }
 }
 function unlead() {
   for (let i = 0; i < LEAD.length; i += 3) {
@@ -4257,6 +4284,7 @@ function hostSend() {
     K: PICK.map((k) => Math.max(0, Math.ceil(k.t))),
     B: BAR.map((k) => Math.max(0, Math.ceil(k.t))),
   };
+  if (LIFT) S.l = r0(LIFT.c * 100);
   let ev = NET.ring;
   S.E = ev;
   let j = JSON.stringify(S);
@@ -4305,6 +4333,12 @@ function guestHears() {
   (S.B || []).forEach((v, i) => {
     if (BAR[i]) BAR[i].t = v;
   });
+  if (LIFT) {
+    /* the host's clock for the moving platform: a small difference is made up slowly, so nobody sees a jerk */
+    const T = LIFT.q.t * 2,
+      d = ((num2(S.l, 0, T * 100) / 100 - LIFT.c + 0.04 + T * 1.5) % T) - T / 2;
+    LIFT.c = (LIFT.c + (Math.abs(d) > 0.4 ? d : d * 0.08) + T) % T;
+  }
   G.O = [];
   for (let i = 0; i < S.O.length; i += 2) G.O.push({ x: S.O[i], y: S.O[i + 1], t: 3, vx: 0, vy: 0 });
   const keep = new Set();
@@ -4603,6 +4637,7 @@ function hear(e) {
 /* guest: one tick. Own merc runs on the same code as at home, everyone else is drawn 110 ms in the past, smoothly */
 function guestTick(dt) {
   G.t += dt;
+  if (!(G.ready > 0)) lift(dt);
   if ((NET.quiet = (NET.quiet || 0) + dt) > 10 && G.state === 'play') {
     takeOver();
     return;

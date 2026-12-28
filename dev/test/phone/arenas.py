@@ -1,6 +1,6 @@
 """The arenas: picking one in the menu, how each looks, the toxic, and two phones in the same arena. python3 arenas.py"""
 import subprocess
-import common; common.PEEP += "Object.assign(window.X,{MAPS,POOL,PICK,IMG});window.SPL=0;{const f=splash;splash=(...a)=>{if(isMe(a[0])||a[0].net)SPL++;f(...a)}};window.LIE=()=>{const f=NR.presence;NR.presence=(o)=>f(o.M?{...o,M:{...o.M,map:'length'}}:o)};"
+import common; common.PEEP += "Object.assign(window.X,{MAPS,POOL,PICK,IMG,LIFT:()=>LIFT});window.SPL=0;{const f=splash;splash=(...a)=>{if(isMe(a[0])||a[0].net)SPL++;f(...a)}};window.LIE=()=>{const f=NR.presence;NR.presence=(o)=>f(o.M?{...o,M:{...o.M,map:'length'}}:o)};"
 from common import game, phone, OUT, HERE
 er = []; bad = 0
 def ok(what, v):
@@ -25,6 +25,10 @@ with game() as (b, U):
     g.evaluate(PUT, [[590, 695], [1060, 695], [560, 575], [820, 695], [960, 575]]); wait(500); g.screenshot(path=f'{OUT}/toxic-pool.png')
     g.evaluate(PUT, [[705, 700], [560, 695], None, [1060, 695]]); g.evaluate("SPL=0"); g.wait_for_function("SPL>0", timeout=4000); wait(90); g.screenshot(path=f'{OUT}/toxic-splash.png'); a = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max]"); wait(2000); q = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max,SPL]"); r = (a[1] - q[1]) / (q[0] - a[0]); ok(f'the toxic burns 12 % a second ({r:.3f}), with one splash', .10 < r < .14 and q[2] == 1)
     g.evaluate(PUT, [[1830, 610], [1610, 695], None, [2060, 695]]); wait(600); g.screenshot(path=f'{OUT}/toxic-middle.png')
+    # the moving platform carries you, and there is an orb on it
+    g.evaluate(PUT, [[X0 := g.evaluate("X.LIFT().r.x+30"), 725], None, None, [2100, 695]]); a = g.evaluate("[X.G.t,X.G.me.x-X.LIFT().r.x,X.LIFT().r.x]"); far = 0
+    for i in range(6): wait(900); q = g.evaluate("[X.G.me.y,X.G.me.x-X.LIFT().r.x,X.LIFT().r.x]"); far = max(far, abs(q[2] - a[2])); g.screenshot(path=f'{OUT}/lift{i}.png') if i in (1, 4) else None
+    ok(f'the moving platform carries him ({far:.0f} px)', far > 120 and abs(q[1] - a[1]) < 3 and q[0] == 725)
     g.evaluate("X.start(0,1,false,null,'koth',[],1)"); g.evaluate(PUT, [[1760, 610], None, None, [1900, 610]]); wait(600); g.screenshot(path=f'{OUT}/toxic-hill.png')
     # nobody waits for the pictures
     g.evaluate("window.KEEP={};for(let i=0;i<10;i++){KEEP[i]=X.IMG['b'+i];delete X.IMG['b'+i]}"); wait(200); g.screenshot(path=f'{OUT}/toxic-plain.png'); g.evaluate("for(let i=0;i<10;i++)if(KEEP[i])X.IMG['b'+i]=KEEP[i]")
@@ -41,6 +45,7 @@ with game() as (b, U):
             F = phone(b, url, er, init=I); F.wait_for_selector('#net.on', timeout=15000); own = F.evaluate("document.querySelector('#ar').textContent"); F.tap('#nopen')
             F.wait_for_function("X.G.cl&&X.G.state==='play'", timeout=15000); F.wait_for_timeout(1500); ok('friend plays in the arena of the host (his own menu says ' + own + ')', F.evaluate("X.G.map") == A.evaluate("X.G.map") == 1 and F.evaluate("X.POOL.length") == 4); return F
         F = join(); A.evaluate("X.G.ready=0;X.G.P.forEach(p=>p.inv=0);X.G.me.bot=true"); F.evaluate("X.G.me.bot=true"); F.wait_for_timeout(9000)
+        d = max(abs(A.evaluate('X.LIFT().r.x') - F.evaluate('X.LIFT().r.x')) for _ in range(12)); ok(f'the moving platform is in the same place on both phones ({d:.0f} px)', d < 16)
         n = A.evaluate("JSON.stringify(LINK&&X.NET.bytes)"); ok(f'snapshot {n} letters, under 4 KB', int(n) < 4000); F.screenshot(path=f'{OUT}/toxic-friend.png')
         A.evaluate("X.G.P.forEach(p=>{p.bot=false;if(!p.net)p.inv=99});(()=>{const p=X.G.P.find(p=>p.net);p.dead=0;p.inv=0;p.hp=p.max})()"); F.evaluate("X.G.me.bot=false;SPL=0"); F.wait_for_timeout(300); F.evaluate("Object.assign(X.G.me,{dead:0,x:700,y:760,vx:0,vy:0})")
         F.wait_for_function("X.G.me.dead>0&&SPL>0", timeout=16000); F.screenshot(path=f'{OUT}/toxic-friend-in.png'); r = [F.evaluate("SPL"), A.evaluate("[X.G.P.find(p=>p.net).dead,SPL]")]; ok(f'the friend burns to death in it on both phones, one splash each {r}', r[0] == 1 and r[1][0] > 0 and r[1][1] > 0)
