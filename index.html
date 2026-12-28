@@ -954,6 +954,9 @@ function setMap(i) {
   for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
   EDGE.push(...edges());
 }
+/* where a bot can stand on a surface: both ends and the middle, but not inside a wall or tank that stands on it */
+const stand = (s, e) =>
+  [s.x1 + e, (s.x1 + s.x2) / 2, s.x2 - e].filter((x) => !SOLID.some((r) => r !== s.r && x > r.x - 14 && x < r.x + r.w + 14 && r.y < s.y - 4 && r.y + r.h > s.y - 70));
 /* is he standing in the toxic */
 const inPool = (p) => POOL.some((q) => p.y > q.y + 6 && p.x > q.x && p.x < q.x + q.w);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -2173,7 +2176,7 @@ const perches = () => {
     PER = [];
     const hy = SURF[HILL].y - 40;
     SURF.forEach((s, i) => {
-      for (const x of [s.x1 + 26, (s.x1 + s.x2) / 2, s.x2 - 26]) {
+      for (const x of stand(s, 26)) {
         const d = Math.hypot(x - CX, s.y - 40 - hy);
         if (i !== HILL && d > 190 && d < 470 && !blocked(x, s.y - 40, CX, hy)) PER.push([x, s.y, i]);
       }
@@ -2317,7 +2320,7 @@ function bot(p, dt) {
           let bd = 1e9;
           a.hx = null;
           SURF.forEach((s, i) => {
-            for (const x of [s.x1 + 24, (s.x1 + s.x2) / 2, s.x2 - 24]) {
+            for (const x of stand(s, 24)) {
               const d = Math.hypot(x - p.x, (s.y - p.y) * 1.3),
                 e = Math.hypot(x - q.x, s.y - q.y);
               if (d < 700 && e > Math.min(300, a.dist * 0.9) && !see(x, s.y) && d - e * 0.6 < bd) {
@@ -2352,7 +2355,7 @@ function bot(p, dt) {
       if (gs < 0 && G.mode === 'tdm' && !a.los && c.want > 300 && !q.sen) {
         let bd = 1e9;
         SURF.forEach((s, i) => {
-          for (const x of [s.x1 + 26, (s.x1 + s.x2) / 2, s.x2 - 26]) {
+          for (const x of stand(s, 26)) {
             const e = Math.hypot(x - q.x, s.y - q.y),
               d = Math.hypot(x - p.x, (s.y - p.y) * 1.4);
             if (e > 200 && e < 500 && d < bd && see(x, s.y)) {
@@ -2595,6 +2598,14 @@ function bot(p, dt) {
       n.mx = d;
       if (p.st >= DCOST[kit(p, 0)] && e > 190 && rnd() < dt * (1 + p.sk * 3)) n.dash = d;
     } else if (rnd() < dt * 3) n.jump = true;
+  }
+  /* something as high as a jump stands in the way on the same ground: hop over it */
+  if (POOL.length && p.g && n.mx && S && !n.jump && a.jt <= 0) {
+    const x = p.x + n.mx * (c.w + 16);
+    if (SOLID.some((r) => r !== S.r && x > r.x && x < r.x + r.w && r.y < p.y - 4 && r.y > p.y - 140 && r.y + r.h > p.y - 60)) {
+      n.jump = true;
+      a.jt = 0.3;
+    }
   }
   /* never just walk or dash off a ledge into the toxic. A jump to the next place is fine */
   if (POOL.length && p.g && S && !n.jump) {
