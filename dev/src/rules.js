@@ -245,7 +245,7 @@ const MAPS = [
     pool: [],
   },
   {
-    /* close fights: walls cut the long views, and the low ground is toxic, so a push, a hook or a rocket can win a fight */
+    /* close fights: a few walls cut the long views (more of them felt scrunched up to him, nothing hangs over the middle), and the low ground is toxic, so a push, a hook or a rocket can win a fight */
     id: 'toxic',
     name: 'Toxic',
     fan: false,
@@ -262,17 +262,14 @@ const MAPS = [
       [600, 335, 86, 130, 's'],
       [730, 455, 130, 24, 'p'],
       [905, 575, 110, 24, 'p'],
-      [900, 325, 90, 140, 's'],
       [1035, 455, 100, 24, 'p'],
       [1170, 575, 100, 120, 's'],
-      [1165, 325, 110, 120, 's'],
       [1310, 455, 100, 24, 'p'],
       [1340, 575, 100, 24, 'p'],
       [1440, 315, 86, 150, 's'],
       [1540, 455, 110, 24, 'p'],
       [1530, 695, 110, 24, 'p'],
       [1600, 325, 110, 24, 'p'],
-      [1760, 390, 70, 70, 's'],
     ],
     pick: [
       [1095, 695, 0],
