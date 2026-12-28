@@ -23,7 +23,7 @@ with game() as (b, U):
     wait = g.wait_for_timeout
     g.tap('#play'); wait(300); ok('Toxic starts', g.evaluate("X.G.map") == 1); wait(1200); g.screenshot(path=f'{OUT}/arena-start.png')
     g.evaluate(PUT, [[590, 695], [1060, 695], [560, 575], [820, 695], [960, 575]]); wait(500); g.screenshot(path=f'{OUT}/toxic-pool.png')
-    g.evaluate(PUT, [[705, 700], [560, 695], None, [1060, 695]]); g.evaluate("SPL=0"); g.wait_for_function("SPL>0", timeout=4000); wait(90); g.screenshot(path=f'{OUT}/toxic-splash.png'); a = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max]"); wait(2000); q = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max,SPL]"); r = (a[1] - q[1]) / (q[0] - a[0]); ok(f'the toxic burns 12 % a second ({r:.3f}), with one splash', .10 < r < .14 and q[2] == 1)
+    g.evaluate(PUT, [[705, 700], [560, 695], None, [1060, 695]]); g.evaluate("SPL=0"); g.wait_for_function("SPL>0", timeout=4000); wait(90); g.screenshot(path=f'{OUT}/toxic-splash.png'); a = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max]"); wait(2000); q = g.evaluate("[X.G.t,X.G.me.hp/X.G.me.max,SPL]"); r = (a[1] - q[1]) / (q[0] - a[0]); ok(f'the toxic burns 25 % a second ({r:.3f}), with one splash', .22 < r < .28 and q[2] == 1)
     g.evaluate(PUT, [[1830, 610], [1610, 695], None, [2060, 695]]); wait(600); g.screenshot(path=f'{OUT}/toxic-middle.png')
     # the moving platform carries you, and there is an orb on it
     g.evaluate(PUT, [[X0 := g.evaluate("X.LIFT().r.x+30"), 725], None, None, [2100, 695]]); a = g.evaluate("[X.G.t,X.G.me.x-X.LIFT().r.x,X.LIFT().r.x]"); far = 0

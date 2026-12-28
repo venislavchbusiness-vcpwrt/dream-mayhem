@@ -2149,14 +2149,14 @@ function tick(dt) {
         }
       }
     }
-    /* the toxic burns 12% of your full health a second (his number). If it finishes you, whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
+    /* the toxic burns 25% of your full health a second (his choice, 29 December; it was 12). If it finishes you, whoever hit, hooked or pushed you in the last 5 seconds gets the kill */
     if (!G.cl && POOL.length && p.inv <= 0 && G.state !== 'end' && inPool(p)) {
       if (G.t - (p.wetT ?? -9) > 0.6) emit('tox', { x: p.x, y: p.y, p });
       p.wetT = G.t;
       p.tox = (p.tox || 0) - dt;
       if (p.tox <= 0) {
         p.tox = 0.25;
-        const n = Math.round(p.max * 0.03);
+        const n = Math.round(p.max * 0.0625);
         if (p.hp > n) hit(p, n, null, 0, 0);
         else {
           const by = G.P[+Object.keys(p.hits).filter((k) => G.t - p.hits[k] < 5).sort((a, b) => p.hits[b] - p.hits[a])[0]];
