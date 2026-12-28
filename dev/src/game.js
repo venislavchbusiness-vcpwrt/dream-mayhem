@@ -3395,7 +3395,9 @@ function arenas(s) {
         }
       }
       b.onclick = () => {
-        if (picked) return;
+        /* changed his mind: the last tap counts */
+        clearTimeout(picked);
+        for (const q of w.children) q.classList.remove('hit');
         audio();
         snd('ui', 0.6);
         setA(i);
@@ -3403,7 +3405,6 @@ function arenas(s) {
         b.classList.add('hit');
         /* a moment to see it light up, then back to the menu */
         picked = setTimeout(() => {
-          picked = 0;
           b.classList.remove('hit');
           if ($('maps').classList.contains('on')) show(from);
           if (G.state === 'demo' && (AR < 0 || AR !== MAP)) demo();
@@ -3426,7 +3427,7 @@ $('earena').onclick = () => {
   arenas('end');
 };
 $('mapx').onclick = () => {
-  if (picked) return;
+  clearTimeout(picked);
   snd('ui', 0.4);
   show(from);
 };
@@ -5080,6 +5081,8 @@ async function boot0() {
   setA(AR);
   netInit();
   setTimeout(loadB, 2500);
+  /* the pictures of the arena screen, so nothing pops in when it opens */
+  setTimeout(() => MAPS.forEach((_, i) => (new Image().src = `img/t${i}.webp`)), 900);
   merc = clamp(merc | 0, 0, NC - 1);
   setD(clamp(diff, 0, 2) || 0);
   size();
