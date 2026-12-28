@@ -1258,7 +1258,7 @@ function size(first) {
   const nS = z * DPR;
   U = clamp(Math.min(LH / 390, LW / 740), 0.72, 1.5);
   S = nS;
-  $('menu').style.zoom = $('net').style.zoom = $('end').style.zoom = $('pause').style.zoom = clamp(Math.min(LH / 375, LW / 760), 0.6, 1.6);
+  $('menu').style.zoom = $('net').style.zoom = $('end').style.zoom = $('pause').style.zoom = $('maps').style.zoom = clamp(Math.min(LH / 375, LW / 760), 0.6, 1.6);
 }
 const pt = (e) => (rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]);
 /* ---------- controls ---------- */
@@ -2972,6 +2972,7 @@ function skull(c, x, y, r) {
     c.fillRect(x + s * r * 0.15 - r * 0.05, y + r * 0.62, r * 0.1, r * 0.3);
   }
 }
+/* one line before the fight. The second part says when it applies: nobody needs a tip about a merc he is not playing */
 const TIP = [
   'A stunned merc cannot move, dash or shoot.',
   'Most shots fly through the thin platforms. Only solid ground stops them.',
@@ -2979,10 +2980,13 @@ const TIP = [
   'Kick dash knocks enemies away. Stun dash freezes them.',
   'Standing in your own corner heals you.',
   'A sentry lasts 30 seconds. After that you can put up a new one.',
-  'Yastreb and Samodiva hit hardest when fully drawn.',
+  ['You hit hardest when fully drawn. Take your time.', (m) => ['bow', 'rifle'].includes(C(m).t)],
   'Do not shoot or get hit for 3 seconds, and you start to heal.',
-  'Panela fires when you let go of the button.',
-  'Changed your mind while aiming? Let go inside the button and nothing is fired.',
+  ['You shoot when you let go of the button.', (m) => !C(m).auto],
+  ['Changed your mind while aiming? Let go inside the button and nothing is fired.', (m) => !C(m).auto],
+  ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
+  ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
+  ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -3039,7 +3043,7 @@ function versus(c, mx) {
   txt(c, G.mode === 'koth' ? 'King of the hill' : 'Team deathmatch', mx, 62 * U, 24 * U, '#fff');
   txt(
     c,
-    G.mode === 'koth' ? 'Hold the middle. First to 100 points' : 'First to 20 kills',
+    MAPS[MAP].name + '. ' + (G.mode === 'koth' ? 'Hold the middle, first to 100 points' : 'First to 20 kills'),
     mx,
     80 * U,
     15 * U,
@@ -3047,7 +3051,9 @@ function versus(c, mx) {
     'center',
     F2,
   );
-  txt(c, TIP[versus.n % TIP.length], mx, LH - 16 * U, 16 * U, '#d5e6e6', 'center', F2);
+  const tips = TIP.filter((q) => typeof q === 'string' || q[1](G.me)),
+    tip = tips[versus.n % tips.length];
+  txt(c, typeof tip === 'string' ? tip : tip[0], mx, LH - 16 * U, 16 * U, '#d5e6e6', 'center', F2);
   c.restore();
 }
 versus.n = (Math.random() * 9) | 0;
@@ -3251,16 +3257,16 @@ try {
 } catch (e) {}
 function show(s) {
   halt = s === 'pause' && !NET.role;
-  for (const k of ['menu', 'end', 'net', 'pause']) $(k).classList.toggle('on', s === k);
+  for (const k of ['menu', 'end', 'net', 'pause', 'maps']) $(k).classList.toggle('on', s === k);
   netUI();
   if (s === 'end') {
     const g = NET.role === 'guest';
-    $('again').hidden = g;
+    $('again').hidden = $('earena').hidden = g;
     $('ewait').hidden = !g;
     $('ewait').textContent = 'Waiting for ' + NET.hostName + ' to start the next one…';
   }
   if (s === 'net') netUI();
-  $('snd').style.display = s === 'play' ? 'none' : 'block';
+  $('snd').style.display = s === 'play' || s === 'maps' ? 'none' : 'block';
 }
 function kitUI() {
   const w = $('kit');
@@ -3322,7 +3328,7 @@ function setM(k) {
   mode = k;
   $('g0').setAttribute('aria-pressed', k === 'tdm');
   $('g1').setAttribute('aria-pressed', k === 'koth');
-  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 20 kills, or 4 minutes. If it is level, the next kill wins.';
+  $('gt').textContent = k === 'koth' ? 'Hold the middle. First to 100 points.' : 'First to 20 kills, or 4 minutes.';
   try {
     localStorage.idm_g = k;
   } catch (e) {}
@@ -3351,18 +3357,78 @@ function demo() {
 }
 function setA(i) {
   AR = i;
-  $('ar').textContent = 'Arena: ' + arName(i);
+  $('ar').querySelector('b').textContent = arName(i);
+  $('ar').dataset.a = i < 0 ? 'random' : MAPS[i].id;
+  $('ar').firstElementChild.style.backgroundImage = i < 0 ? 'url(img/t1.webp)' : `url(img/t${i}.webp)`;
   try {
     localStorage.idm_p = i < 0 ? 'random' : MAPS[i].id;
   } catch (e) {}
   if (i) loadB();
   if (NET.role === 'host') NR?.presence({ A: i });
 }
+/* the arena screen: a big picture of each, the chosen one is wider and lit. Who is strong there comes from bot matches (arenas.js) */
+const ABOUT = { plant: ['Room for everyone', []], toxic: ['Close fights. The green stuff burns', [2, 3, 0]] };
+let picked = 0,
+  from = 'menu';
+function arenas(s) {
+  from = s;
+  const w = $('mapc');
+  if (!w.firstChild)
+    for (const i of [...MAPS.keys(), -1]) {
+      const b = document.createElement('button'),
+        [say, who] = i < 0 ? ['A different one every match', []] : ABOUT[MAPS[i].id];
+      b.className = 'mc';
+      b.dataset.i = i;
+      for (const k of i < 0 ? [0, 1] : [i]) b.appendChild(document.createElement('i')).style.backgroundImage = `url(img/t${k}.webp)`;
+      if (i < 0) b.appendChild(document.createElement('u')).textContent = '?';
+      const t = b.appendChild(document.createElement('span'));
+      t.appendChild(document.createElement('b')).textContent = arName(i);
+      t.appendChild(document.createElement('em')).textContent = say;
+      if (who.length) {
+        const s = t.appendChild(document.createElement('small'));
+        s.append('Strong here');
+        for (const m of who) {
+          const k = s.appendChild(document.createElement('canvas'));
+          k.width = k.height = 96;
+          k.setAttribute('aria-label', CLS[m].name);
+          if (IMG.heads) face(k.getContext('2d'), m * 2, 48, 48, 96);
+        }
+      }
+      b.onclick = () => {
+        if (picked) return;
+        audio();
+        snd('ui', 0.6);
+        setA(i);
+        lit();
+        b.classList.add('hit');
+        /* a moment to see it light up, then back to the menu */
+        picked = setTimeout(() => {
+          picked = 0;
+          b.classList.remove('hit');
+          if ($('maps').classList.contains('on')) show(from);
+          if (G.state === 'demo' && (AR < 0 || AR !== MAP)) demo();
+        }, 520);
+      };
+      w.append(b);
+    }
+  const lit = () => [...w.children].forEach((b) => b.setAttribute('aria-pressed', +b.dataset.i === AR));
+  lit();
+  show('maps');
+}
 $('ar').onclick = () => {
   audio();
   snd('ui', 0.5);
-  setA(AR < 0 ? 0 : AR + 1 < MAPS.length ? AR + 1 : -1);
-  if (G.state === 'demo' && (AR < 0 || AR !== MAP)) demo();
+  arenas('menu');
+};
+/* from the result screen too: another arena, then Rematch */
+$('earena').onclick = () => {
+  snd('ui', 0.5);
+  arenas('end');
+};
+$('mapx').onclick = () => {
+  if (picked) return;
+  snd('ui', 0.4);
+  show(from);
 };
 function setD(i) {
   diff = i;
@@ -3509,13 +3575,19 @@ function ended() {
   $('mvp').className = best === G.me ? 'me' : '';
   $('mvp').textContent = (best === G.me ? "You're the MVP" : best.name + ' is the MVP') + (w ? ': ' + w : '');
   r.textContent = '';
-  const row = (q, cl) => {
+  const row = (q, cl, p) => {
     const d = document.createElement('div');
     d.className = cl;
     for (const v of q) {
       const s = document.createElement('span');
       s.textContent = v;
       d.append(s);
+    }
+    if (p && IMG.heads) {
+      const k = document.createElement('canvas');
+      k.width = k.height = 84;
+      face(k.getContext('2d'), LOOK(p), 42, 42, 84);
+      d.firstChild.prepend(k);
     }
     r.append(d);
   };
@@ -3526,7 +3598,7 @@ function ended() {
     B = s(1);
   for (let i = 0; i < 3; i++)
     for (const p of [A[i], B[i]])
-      row([p.name, p.k, p.a, p.d, pts(p)], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''));
+      row([p.name, p.k, p.a, p.d, pts(p)], (p.team ? 'r' : '') + (p === G.me ? ' me' : '') + (p === best ? ' mvp' : ''), p);
   show('end');
 }
 const demoM = CLS.map((_, i) => ({

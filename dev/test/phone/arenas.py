@@ -8,18 +8,19 @@ def ok(what, v):
 # everybody stands still where we put them: [merc, x, y]
 PUT = "(L)=>{const G=X.G;G.ready=0;G.time=200;G.B=[];G.F=[];G.P.forEach((p,i)=>{p.bot=false;p.hum=true;p.inv=0;const q=L[i];p.dead=q?0:99;if(q){Object.assign(p,{x:q[0],y:q[1],vx:0,vy:0,g:true,wet:false,hp:p.max})}});X.cam.x=L[0][0];X.cam.y=L[0][1]-60}"
 PICS = "[...Array(10)].every((_,i)=>X.IMG['b'+i])"
+ID = {'The plant': 'plant', 'Toxic': 'toxic', 'Random': 'random'}; now = lambda g: g.evaluate("document.querySelector('#ar').dataset.a")
 def arena(g, name):
-    for _ in range(5):
-        if g.inner_text('#ar') == 'Arena: ' + name: return
-        g.tap('#ar')
-    ok('the menu offers ' + name, False)
+    """through the arena screen, as a thumb does it"""
+    g.tap('#ar'); g.wait_for_selector('#maps.on'); g.wait_for_timeout(300); g.tap('.mc[data-i="%d"]' % {'The plant': 0, 'Toxic': 1, 'Random': -1}[name]); g.wait_for_selector('#menu.on', timeout=3000)
+    if now(g) != ID[name]: ok('the arena screen gives ' + name, False)
 with game() as (b, U):
     for w, h in ((667, 375), (844, 390)):
-        g = phone(b, U, er, w, h); g.wait_for_timeout(300); ok('starts with the plant', g.inner_text('#ar') == 'Arena: The plant' and g.evaluate("X.G.map") == 0)
+        g = phone(b, U, er, w, h); g.wait_for_timeout(300); ok('starts with the plant', now(g) == 'plant' and g.evaluate("X.G.map") == 0)
         box = g.evaluate("[...document.querySelectorAll('#side>*,#snd')].map(e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom]}).sort((a,b)=>a[0]-b[0])")
         ok(f'{w}: nothing in the menu overlaps', all(p[1] <= q[0] + .5 for p, q in zip(box, box[1:])) and box[-1][1] <= h)
+        g.tap('#ar'); g.wait_for_timeout(500); g.screenshot(path=f'{OUT}/arena-choice{w}.png'); fit = g.evaluate("[...document.querySelectorAll('#maph>*,.mc')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]})"); ok(f'{w}: the arena screen fits', all(q[0] >= -1 and q[1] >= -1 and q[2] <= w + 1 and q[3] <= h + 1 for q in fit) and len(fit) == 5); g.tap('#mapx'); g.wait_for_selector('#menu.on')
         arena(g, 'Toxic'); g.wait_for_timeout(1500); print('   pictures of Toxic there:', g.evaluate(PICS)); g.screenshot(path=f'{OUT}/arena-menu{w}.png')
-        g.reload(); g.wait_for_selector('#menu.on'); ok('and remembers', g.inner_text('#ar') == 'Arena: Toxic'); g.close() if w == 667 else None
+        g.reload(); g.wait_for_selector('#menu.on'); ok('and remembers', now(g) == 'toxic'); g.close() if w == 667 else None
     wait = g.wait_for_timeout
     g.tap('#play'); wait(300); ok('Toxic starts', g.evaluate("X.G.map") == 1); wait(1200); g.screenshot(path=f'{OUT}/arena-start.png')
     g.evaluate(PUT, [[590, 695], [1060, 695], [560, 575], [820, 695], [960, 575]]); wait(500); g.screenshot(path=f'{OUT}/toxic-pool.png')
@@ -42,7 +43,7 @@ with game() as (b, U):
     try:
         A = phone(b, U, er, init=I); A.wait_for_timeout(1200); arena(A, 'Toxic'); A.tap('#tog'); A.wait_for_timeout(500); A.evaluate("(()=>{const e=document.querySelector('#nick');e.value='Host';e.dispatchEvent(new Event('change'))})()"); A.tap('#nlink'); A.wait_for_timeout(1500); url = A.evaluate("LINK.url()")
         def join():
-            F = phone(b, url, er, init=I); F.wait_for_selector('#net.on', timeout=15000); own = F.evaluate("document.querySelector('#ar').textContent"); F.tap('#nopen')
+            F = phone(b, url, er, init=I); F.wait_for_selector('#net.on', timeout=15000); own = F.evaluate("document.querySelector('#ar').dataset.a"); F.tap('#nopen')
             F.wait_for_function("X.G.cl&&X.G.state==='play'", timeout=15000); F.wait_for_timeout(1500); ok('friend plays in the arena of the host (his own menu says ' + own + ')', F.evaluate("X.G.map") == A.evaluate("X.G.map") == 1 and F.evaluate("X.POOL.length") == 4); return F
         F = join(); A.evaluate("X.G.ready=0;X.G.P.forEach(p=>p.inv=0);X.G.me.bot=true"); F.evaluate("X.G.me.bot=true"); F.wait_for_timeout(9000)
         d = max(abs(A.evaluate('X.LIFT().r.x') - F.evaluate('X.LIFT().r.x')) for _ in range(12)); ok(f'the moving platform is in the same place on both phones ({d:.0f} px)', d < 16)
