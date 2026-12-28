@@ -110,21 +110,24 @@ const TUBE = [
     [0.7125, 0.71, 0.38, 0.026],
     [0.896, 0.73, 0.33, 0.034],
   ],
-  TILES = ['a', 'b'],
+  TILES = ['a', 'b', 'c'],
+  /* what else an arena needs besides its ten ground pictures */
+  MORE = [[], ['lab0.jpg', 'lab1.webp', 'lift.webp'], ['dusk.jpg', 'city.webp']],
   ready = (m) => Array.from({ length: 10 }, (_, i) => IMG[TILES[m] + i]).every(Boolean);
-let fetching = false;
-async function loadB() {
-  if (fetching || ready(1)) return;
-  fetching = true;
+const fetching = [];
+async function loadB(m) {
+  if (!m || fetching[m] || ready(m)) return;
+  fetching[m] = true;
   await Promise.all(
-    ['lab0', 'lab1', 'lift', ...Array.from({ length: 10 }, (_, i) => 'b' + i)].map(async (k) => {
+    [...MORE[m], ...Array.from({ length: 10 }, (_, i) => TILES[m] + i + '.webp')].map(async (f) => {
+      const k = f.split('.')[0];
       if (IMG[k]) return;
       try {
         const q = new Image();
         await new Promise((ok, no) => {
           q.onload = ok;
           q.onerror = no;
-          q.src = 'img/' + k + (k === 'lab0' ? '.jpg' : '.webp');
+          q.src = 'img/' + f;
         });
         let g = q;
         if (self.createImageBitmap)
@@ -136,8 +139,8 @@ async function loadB() {
       } catch (e) {}
     }),
   );
-  fetching = false;
-  if (G.state === 'demo' && AR === 1 && MAP !== 1 && ready(1)) demo();
+  fetching[m] = false;
+  if (G.state === 'demo' && AR === m && MAP !== m && ready(m)) demo();
 }
 /* no pictures yet: plain steel, so nobody has to wait */
 function plain(c) {
@@ -1872,6 +1875,19 @@ function frame(dt) {
         });
         c.globalAlpha = 1;
       }
+    } else if (MAP === 2) {
+      /* Panelki: sunset with Vitosha and far blocks, and one row of blocks nearer to us */
+      c.fillStyle = '#c0685a';
+      c.fillRect(0, 0, VW, VH + 2);
+      if (IMG.dusk) {
+        const w = Math.max(VW * 1.3, VH * 2.9);
+        c.drawImage(IMG.dusk, -px * (w - VW), -py * (w / 2.4 - VH), w, w / 2.4);
+      }
+      if (IMG.city) {
+        const w = Math.max(VW * 1.75, VH * 3.7),
+          h = w * 0.375;
+        c.drawImage(IMG.city, -px * (w - VW), VH * 0.42 - py * h * 0.55, w, h);
+      }
     } else {
     {
       const w = Math.max(VW * 1.12, VH * 2.3),
@@ -2603,7 +2619,7 @@ function frame(dt) {
   for (let b = 0; b < 3; b++) {
     c.globalAlpha = 0.38 + b * 0.17;
     c.beginPath();
-    for (let i = MAP === 1 ? 999 : b; i < flakes.length; i += 3) {
+    for (let i = MAP ? 999 : b; i < flakes.length; i += 3) {
       const f = flakes[i],
         d = 0.35 + b * 0.22 + f[2] * 0.2,
         x = (((f[0] * VW + t * -46 * d - ox * d * 1.1 + Math.sin(t + f[3]) * 14) % VW) + VW) % VW,
@@ -2987,6 +3003,8 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
+  ['One long line runs through the doors in the middle. Beside them you are safe.', () => MAP === 2],
+  ['Nobody can shoot you through the floor of a nest. Climb up from behind.', () => MAP === 2],
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -3363,11 +3381,12 @@ function setA(i) {
   try {
     localStorage.idm_p = i < 0 ? 'random' : MAPS[i].id;
   } catch (e) {}
-  if (i) loadB();
+  if (i < 0) MAPS.forEach((_, k) => loadB(k));
+  else loadB(i);
   if (NET.role === 'host') NR?.presence({ A: i });
 }
 /* the arena screen: a big picture of each, the chosen one is wider and lit. Who is strong there comes from bot matches (arenas.js) */
-const ABOUT = { plant: ['Room for everyone', []], toxic: ['Close fights. The green stuff burns', [2, 3, 0]] };
+const ABOUT = { plant: ['Room for everyone', []], toxic: ['Close fights. The green stuff burns', [2, 3, 0]], panelki: ['Long shots. Cross when it is safe', [1, 5]] };
 let picked = 0,
   from = 'menu';
 function arenas(s) {
@@ -3470,7 +3489,7 @@ function go() {
   SHELL = [];
   const fr = NET.role === 'host' ? hostFriends() : [];
   start(merc, diff, false, LOADS, mode, fr, arPick());
-  if (MAP) loadB();
+  loadB(MAP);
   LOADS = G.me.load;
   if (NET.role === 'host') hostBegin();
   versus.n++;
@@ -4555,7 +4574,7 @@ function guestBegin(M, S, seat) {
   FEED = [];
   SHELL = [];
   start(0, 1, false, null, M.mode === 'koth' ? 'koth' : 'tdm', [], Number.isInteger(M.map) && MAPS[M.map] ? M.map : 0);
-  if (MAP) loadB();
+  loadB(MAP);
   G.cl = true;
   G.ev = [];
   G.P.forEach((p, i) => {
@@ -5080,7 +5099,10 @@ async function boot0() {
   setM(mode);
   setA(AR);
   netInit();
-  setTimeout(loadB, 2500);
+  /* the other arenas come after the menu is up, one after the other */
+  setTimeout(async () => {
+    for (let k = 1; k < MAPS.length; k++) await loadB(k);
+  }, 2500);
   /* the pictures of the arena screen, so nothing pops in when it opens */
   setTimeout(() => MAPS.forEach((_, i) => (new Image().src = `img/t${i}.webp`)), 900);
   merc = clamp(merc | 0, 0, NC - 1);

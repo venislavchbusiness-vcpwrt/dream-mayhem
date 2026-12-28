@@ -5,6 +5,7 @@ const { G, start, tick, CLS, KIT, MAPS, SURF, setMap, route, inPool, blocked } =
 const secs = +process.argv[2] || 20, rnd = (n) => (Math.random() * n) | 0;
 let bad = 0;
 MAPS.forEach((M, m) => {
+  if (process.argv[3] && +process.argv[3] !== m) return;
   setMap(m);
   const hs = SURF.map((s, i) => i).filter((i) => !SURF[i].bad && SURF[i].y < 1000 && SURF[i].r.x > 0 && SURF[i].r.x + SURF[i].r.w < 3660);
   const no = [];

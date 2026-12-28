@@ -7,7 +7,8 @@ from common import game, phone
 er=[]
 PUT="""([m,L])=>{X.start(L[0][0],1,false,null,'tdm',[],m);const G=X.G;G.ready=0;G.time=200;G.P.forEach((p,i)=>{p.bot=false;p.hum=true;p.inv=0;p.name='';const q=L[i];p.dead=q?0:99;if(q){p.cls=p.next=q[0];p.max=p.hp=1e5;Object.assign(p,{x:q[1],y:q[2],vx:0,vy:0,g:true,face:q[3],ang:q[3]<0?Math.PI:0});p.in.fire=!!q[4];p.in.aim=q[3]<0?Math.PI:0;}});X.cam.x=1830;X.cam.y=L[0][2]-60}"""
 S={0:[[0,1770,610,1],[2,1500,560,1],[3,1355,675,1],[4,1900,610,-1],[5,2150,560,-1],[1,2300,675,-1]],
-   1:[[2,1775,610,1],[0,1590,695,1],[4,1400,695,1],[3,1890,610,-1,1],[5,2075,695,-1],[1,2010,325,-1]]}
+   1:[[2,1775,610,1],[0,1590,695,1],[4,1400,695,1],[3,1890,610,-1,1],[5,2075,695,-1],[1,2010,325,-1]],
+   2:[[5,1772,575,1],[2,1625,695,1],[0,1470,775,1],[1,1895,575,-1],[4,2035,695,-1],[3,2190,775,-1]]}
 with game() as (b,U):
     g=phone(b,U,er,900,549,1.6);g.wait_for_timeout(3000);g.evaluate("NOHUD()");g.add_style_tag(content='.scr,#snd,#call{display:none!important}')
     for m in S:

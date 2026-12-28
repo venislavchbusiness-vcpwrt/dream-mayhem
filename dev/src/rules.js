@@ -283,6 +283,37 @@ const MAPS = [
     /* the moving platform, low over the toxic in the middle: from x0 to x1 (its left edge), t seconds each way, orbs on it */
     lift: { x0: 1655, x1: 1885, y: 725, w: 120, t: 5 },
   },
+  {
+    /* the long shooters' arena, thought out like Dust 2: the street is one long line through the doors in the middle, a wall with an opening
+       at the bottom. Beside the opening you are safe, in it you are not. Over it the roofs look at each other. No tricks here, only lines and cover */
+    id: 'panelki',
+    name: 'Panelki',
+    fan: false,
+    box: 40, // the cover on the middle platform is this high, the orbs float over it
+    long: true, // archers and snipers keep further away here
+    mid: 575,
+    half: [
+      [0, -400, 70, 1500, 's'],
+      [70, 695, 640, 405, 's'],
+      [710, 815, 1120, 285, 's'],
+      [90, 445, 270, 120, 'b'],
+      [1790, 601, 40, 104, 's'],
+      [1805, 535, 25, 40, 's'],
+      [1000, 775, 60, 40, 's'],
+      [1440, 775, 60, 40, 's'],
+      [400, 575, 110, 24, 'p'],
+      [560, 455, 190, 34, 's'],
+      [870, 455, 120, 24, 'p'],
+      [1130, 425, 220, 34, 's'],
+      [1580, 695, 100, 24, 'p'],
+    ],
+    pick: [
+      [610, 455, 0],
+      [1240, 425, 1],
+      [1520, 815, 1],
+    ],
+    pool: [],
+  },
 ];
 const R = [],
   SOLID = [],
@@ -319,7 +350,7 @@ function setMap(i) {
   for (const r of R) (r.k === 'p' ? PLAT : SOLID).push(r);
   for (const r of R) if (r.y > 0) SURF.push({ x1: r.x, x2: r.x + r.w, y: r.y, s: r.k !== 'p', r });
   HILL = SURF.findIndex((q) => q.r.t === 2);
-  for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY, 2]]))
+  for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY - (M.box || 0), 2]]))
     PICK.push({ x, y: y - (k ? 30 : 24), k, t: 0 });
   LIFT = null;
   if (M.lift) {
@@ -1664,7 +1695,8 @@ function bot(p, dt) {
       !(q.gh > 0 && Math.hypot(q.x - p.x, q.y - p.y) > 110) &&
       !blocked(p.x, cy(p), q.x, q.sen ? q.y - 18 : cy(q), q.sen ? q.spot.r : null);
     a.dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 1e9;
-    const want = c.want;
+    const far = MAPS[MAP].long && c.want > 300,
+      want = far ? Math.min(c.range * 0.88, 520) : c.want;
     let gx = null,
       gs = -1;
     a.heal = false;
@@ -1750,13 +1782,29 @@ function bot(p, dt) {
           }
         }
       }
+      /* the long arena: somebody gets close, so he falls back to the next spot with a clear line, never past the enemy */
+      if (gs < 0 && far && a.los && !q.sen && a.dist < 330 && !(G.mode === 'koth' && inHill(p))) {
+        let bd = 1e9;
+        SURF.forEach((s, i) => {
+          for (const x of stand(s, 26)) {
+            const e = Math.hypot(x - q.x, s.y - q.y),
+              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4) + ((x - p.x) * (q.x - p.x) > 0 ? 500 : 0) - Math.min(e, 520) * 0.7 + (see(x, s.y) ? 0 : 120) + (s.y > 600 ? 350 : 0);
+            if (e > a.dist + 90 && e > 300 && d < bd) {
+              bd = d;
+              gx = x;
+              gs = i;
+            }
+          }
+        });
+        if (gs >= 0) a.heal = true;
+      }
       if (gs < 0 && G.mode === 'tdm' && !a.los && c.want > 300 && !q.sen) {
         let bd = 1e9;
         SURF.forEach((s, i) => {
           for (const x of stand(s, 26)) {
             const e = Math.hypot(x - q.x, s.y - q.y),
-              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4);
-            if (e > 200 && e < 500 && d < bd && see(x, s.y)) {
+              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4) + (far && s.y > 600 ? 450 : 0);
+            if (e > (far ? 330 : 200) && e < (far ? Math.min(c.range, 560) : 500) && d < bd && see(x, s.y)) {
               bd = d;
               gx = x;
               gs = i;
@@ -1828,8 +1876,8 @@ function bot(p, dt) {
       }
     }
     a.gx = gx;
-    /* with toxic below nobody changes his mind in the air */
-    if (!(POOL.length && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
+    /* in the air nobody changes his mind (the plant stays as it was) */
+    if (!(MAP && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
       a.goal = gs;
       a.path = gs >= 0 && cur >= 0 ? route(cur, gs) || [] : [];
       a.last = cur;
@@ -1921,7 +1969,7 @@ function bot(p, dt) {
     a.stuck = 0;
     if (a.heal && a.gx !== null) n.mx = Math.abs(a.gx - p.x) > 8 ? Math.sign(a.gx - p.x) : 0;
     else if (q) {
-      const want = c.want * 0.92,
+      const want = (MAPS[MAP].long && c.want > 300 ? Math.min(c.range * 0.88, 520) : c.want) * 0.92,
         d = (a.los ? q.x : (a.ex ?? q.x)) - p.x;
       if (!a.los && Math.abs(d) < 26) {
         n.mx = 0;
@@ -1992,7 +2040,7 @@ function bot(p, dt) {
     const e = S ? (d > 0 ? S.x2 - p.x : p.x - S.x1) : 0;
     if (e > 190) n.dash = d;
   }
-  if (c.want > 300 && q && !q.sen && a.los && a.dist < 170 && p.g && S && !a.heal) {
+  if (c.want > 300 && q && !q.sen && a.los && a.dist < (MAPS[MAP].long ? 260 : 170) && p.g && S && !a.heal) {
     const d = Math.sign(p.x - q.x) || 1,
       e = d > 0 ? S.x2 - p.x : p.x - S.x1;
     if (e > 60) {
@@ -2001,10 +2049,13 @@ function bot(p, dt) {
     } else if (rnd() < dt * 3) n.jump = true;
   }
   /* something as high as a jump stands in the way on the same ground: hop over it */
-  if (POOL.length && p.g && n.mx && S && !n.jump && a.jt <= 0) {
+  if (p.g) a.hop = 0;
+  else if (a.hop && !n.mx) n.mx = a.hop; // and keep going forward until he has landed
+  if (MAP && p.g && n.mx && S && !n.jump && a.jt <= 0) {
     const x = p.x + n.mx * (c.w + 16);
     if (SOLID.some((r) => r !== S.r && x > r.x && x < r.x + r.w && r.y < p.y - 4 && r.y > p.y - 140 && r.y + r.h > p.y - 60)) {
       n.jump = true;
+      a.hop = n.mx;
       a.jt = 0.3;
     }
   }
