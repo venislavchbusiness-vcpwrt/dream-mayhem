@@ -4399,22 +4399,28 @@ function zone(c, t) {
   c.globalAlpha = 1;
 }
 /* ---------- arenas: the pictures of the second one come after the menu is up, and the toxic is drawn here ---------- */
-const TILES = ['a', 'b'],
+const TUBE = [
+    [0.104, 0.73, 0.33, 0.034],
+    [0.2875, 0.71, 0.38, 0.026],
+    [0.5, 0.74, 0.28, 0.046],
+    [0.7125, 0.71, 0.38, 0.026],
+    [0.896, 0.73, 0.33, 0.034],
+  ],
+  TILES = ['a', 'b'],
   ready = (m) => Array.from({ length: 10 }, (_, i) => IMG[TILES[m] + i]).every(Boolean);
 let fetching = false;
 async function loadB() {
   if (fetching || ready(1)) return;
   fetching = true;
   await Promise.all(
-    Array.from({ length: 11 }, async (_, i) => {
-      const k = i > 9 ? 'lift' : 'b' + i;
+    ['lab0', 'lab1', 'lift', ...Array.from({ length: 10 }, (_, i) => 'b' + i)].map(async (k) => {
       if (IMG[k]) return;
       try {
         const q = new Image();
         await new Promise((ok, no) => {
           q.onload = ok;
           q.onerror = no;
-          q.src = 'img/' + k + '.webp';
+          q.src = 'img/' + k + (k === 'lab0' ? '.jpg' : '.webp');
         });
         let g = q;
         if (self.createImageBitmap)
@@ -6135,6 +6141,34 @@ function frame(dt) {
     const c = BGX;
     c.setTransform(bw / VW, 0, 0, bw / VW, 0, 0);
     c.globalAlpha = 1;
+    if (MAP === 1) {
+      /* Toxic is indoors: the wall of the laboratory, and nearer to us the glass tubes and pillars */
+      c.fillStyle = '#0f1a14';
+      c.fillRect(0, 0, VW, VH + 2);
+      if (IMG.lab0) {
+        const w = Math.max(VW * 1.45, VH * 3.4);
+        c.drawImage(IMG.lab0, -px * (w - VW), -py * (w / 2.4 - VH), w, w / 2.4);
+      }
+      if (IMG.lab1) {
+        const w = Math.max(VW * 1.85, VH * 4),
+          h = w / 2.4,
+          x = -px * (w - VW),
+          y = -py * (h - VH);
+        c.drawImage(IMG.lab1, x, y, w, h);
+        /* slow bubbles rise in the tubes: middle, bottom, top and half width of each, as parts of the picture */
+        c.fillStyle = '#e4ff9a';
+        TUBE.forEach(([a, b, d, e], i) => {
+          for (let k = 0; k < 5; k++) {
+            const u = (t * (0.05 + 0.02 * ((k * 7 + i) % 4)) + k * 0.23 + i * 0.37) % 1;
+            c.globalAlpha = 0.34 * Math.sin(u * 3.14);
+            c.beginPath();
+            c.arc(x + (a + e * 0.7 * Math.sin(k * 2.4 + i) + 0.003 * Math.sin(t * 1.3 + k)) * w, y + lerp(b, d, u) * h, 1.6 + ((k * 5 + i) % 3), 0, 7);
+            c.fill();
+          }
+        });
+        c.globalAlpha = 1;
+      }
+    } else {
     {
       const w = Math.max(VW * 1.12, VH * 2.3),
         h = w * 0.45;
@@ -6172,6 +6206,7 @@ function frame(dt) {
     for (let i = 0; i < 4; i++)
       c.drawImage(fogS, VW - ((i * 420 + t * 17 + px * 320) % (VW + 1000)), VH * 0.66 - py * 150 + i * 26, 1000, 230);
     c.globalAlpha = 1;
+    }
   }
   c.drawImage(BGC, 0, 0, VW, VH * (BGC.height / BGC.width) * (LW / LH));
   c.save();
@@ -6242,6 +6277,7 @@ function frame(dt) {
     c.fillRect(0, oy - 9, 70, -oy + 10);
     c.fillRect(W - 70, oy - 9, 70, -oy + 10);
   }
+  if (oy < 0 && MAP === 1) c.fillRect(0, oy - 9, W, -oy + 10);
   if (oy + VH > 1079) c.fillRect(0, 1079, W, 60);
   /* pickups: health and orb hubs */
   for (const k of PICK) {
@@ -6863,7 +6899,7 @@ function frame(dt) {
   for (let b = 0; b < 3; b++) {
     c.globalAlpha = 0.38 + b * 0.17;
     c.beginPath();
-    for (let i = b; i < flakes.length; i += 3) {
+    for (let i = MAP === 1 ? 999 : b; i < flakes.length; i += 3) {
       const f = flakes[i],
         d = 0.35 + b * 0.22 + f[2] * 0.2,
         x = (((f[0] * VW + t * -46 * d - ox * d * 1.1 + Math.sin(t + f[3]) * 14) % VW) + VW) % VW,
