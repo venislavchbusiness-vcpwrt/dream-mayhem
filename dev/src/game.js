@@ -57,13 +57,13 @@ function zone(c, t) {
   const Z = G.Z,
     k = Z.own < 0 ? 'w' : Z.own ? 'r' : 'b',
     col = Z.own < 0 ? '#cfe0e4' : TC[Z.own],
-    y = 512,
+    y = HY - 98,
     r = 62;
   c.globalCompositeOperation = 'lighter';
   GS(c, k, CX, y, 130, 0.3 + 0.08 * Math.sin(t * 3));
-  for (const q of [-108, -40, 40, 108]) GS(c, k, CX + q, 626, 26, 0.95);
+  for (const q of [-108, -40, 40, 108]) GS(c, k, CX + q, HY + 16, 26, 0.95);
   c.save();
-  c.translate(CX, 614);
+  c.translate(CX, HY + 4);
   c.scale(1, 0.12);
   GS(c, k, 0, 0, 180, 0.8);
   c.restore();
@@ -101,6 +101,182 @@ function zone(c, t) {
     txt(c, '+1', CX, y + 8 - u * 16, 22, TL[Z.own], 'center', F1, 2);
   }
   c.globalAlpha = 1;
+}
+/* ---------- arenas: the pictures of the second one come after the menu is up, and the toxic is drawn here ---------- */
+const TILES = ['a', 'b'],
+  ready = (m) => Array.from({ length: 10 }, (_, i) => IMG[TILES[m] + i]).every(Boolean);
+let fetching = false;
+async function loadB() {
+  if (fetching || ready(1)) return;
+  fetching = true;
+  await Promise.all(
+    Array.from({ length: 10 }, async (_, i) => {
+      const k = 'b' + i;
+      if (IMG[k]) return;
+      try {
+        const q = new Image();
+        await new Promise((ok, no) => {
+          q.onload = ok;
+          q.onerror = no;
+          q.src = 'img/' + k + '.webp';
+        });
+        let g = q;
+        if (self.createImageBitmap)
+          try {
+            g = await createImageBitmap(q);
+          } catch (e) {}
+        IMG[k] = g;
+        TOGPU.push(k);
+      } catch (e) {}
+    }),
+  );
+  fetching = false;
+  if (G.state === 'demo' && AR === 1 && MAP !== 1 && ready(1)) demo();
+}
+/* no pictures yet: plain steel, so nobody has to wait */
+function plain(c) {
+  for (const r of R) {
+    c.fillStyle = r.k === 'b' ? '#4b4038' : r.k === 'p' ? '#4d5f66' : '#2b383e';
+    c.fillRect(r.x, r.y, r.w, r.h);
+    c.fillStyle = r.k === 'b' ? '#86705f' : '#8aa0a7';
+    c.fillRect(r.x, r.y, r.w, 4);
+  }
+}
+/* the toxic: a sick yellow-green, so nobody takes it for the green health */
+GL.t = glow('#d2f01e');
+const frac = (v) => v - Math.floor(v),
+  hsh = (v) => frac(Math.sin(v * 12.9898) * 43758.5453);
+let RUN = [],
+  RUNM = -1;
+/* pools side by side are one pool in the picture */
+function runs() {
+  if (RUNM === MAP) return RUN;
+  RUNM = MAP;
+  RUN = [];
+  for (const q of [...POOL].sort((a, b) => a.x - b.x)) {
+    const l = RUN[RUN.length - 1];
+    if (l && l.y === q.y && q.x <= l.b + 1) l.b = q.x + q.w;
+    else RUN.push({ a: q.x, b: q.x + q.w, y: q.y, g: lg(X, 0, q.y - 4, 0, q.y + 42, '#e4fb3cf0', '#a9cf10c8', '#7d9f0ac0', '#4a6206e0') });
+  }
+  return RUN;
+}
+const wave = (x, t) => Math.sin(x * 0.021 + t * 1.5) * 2.6 + Math.sin(x * 0.047 - t * 2.1) * 1.5;
+function toxic(c, t, ox) {
+  for (const q of runs()) {
+    const a = Math.max(q.a, ox - 6),
+      b = Math.min(q.b, ox + VW + 6),
+      y = q.y;
+    if (a >= b) continue;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = 0.5 + 0.07 * Math.sin(t * 1.7);
+    c.drawImage(
+      stamp('toxg', 4, 96, (c) => {
+        c.fillStyle = lg(c, 0, 0, 0, 96, '#b4d81400', '#b4d8141c', '#c8ec2070');
+        c.fillRect(0, 0, 4, 96);
+      }),
+      a,
+      y - 92,
+      b - a,
+      96,
+    );
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    /* one line for the surface, used twice: filled and as the bright edge */
+    const top = () => {
+      c.beginPath();
+      c.moveTo(a, y + wave(a, t));
+      for (let x = Math.ceil((a + 1) / 20) * 20; x < b; x += 20) c.lineTo(x, y + wave(x, t));
+      c.lineTo(b, y + wave(b, t));
+    };
+    top();
+    c.lineTo(b, y + 42);
+    c.lineTo(a, y + 42);
+    c.closePath();
+    c.fillStyle = q.g;
+    c.fill();
+    c.globalCompositeOperation = 'lighter';
+    for (let i = Math.floor(a / 120); i * 120 < b; i++) {
+      const x = i * 120 + 60 + Math.sin(t * 0.35 + i * 1.9) * 34,
+        w = Math.min(46, x - q.a, q.b - x);
+      if (w < 8) continue;
+      c.globalAlpha = 0.3 + 0.12 * Math.sin(t * 0.9 + i * 2.3);
+      c.drawImage(GL.t, x - w, y + 12 + 5 * Math.sin(i * 4.1), w * 2, 18);
+    }
+    c.globalCompositeOperation = 'source-over';
+    top();
+    c.globalAlpha = 1;
+    c.strokeStyle = '#f6ff9c';
+    c.lineWidth = 2.6;
+    c.stroke();
+    /* skulls in the brew and fumes over it: one look is enough to know it kills */
+    const sk = stamp('toxs', 30, 30, (c) => {
+      c.translate(15, 15);
+      skull(c, 0, 0, 12);
+    });
+    for (let i = Math.floor(a / 133); i * 133 < b; i++) {
+      const x = i * 133 + 66 + Math.sin(t * 0.5 + i * 2) * 8,
+        k = Math.sin(t * 1.3 + i * 1.7);
+      if (x < q.a + 20 || x > q.b - 20) continue;
+      c.globalAlpha = 0.72 + 0.2 * k;
+      c.drawImage(sk, x - 14, y + 7 + k * 2, 28, 28);
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (let i = Math.floor(a / 62); i * 62 < b; i++) {
+      const u = frac(t * 0.28 + hsh(i + 3)),
+        x = i * 62 + 31 + Math.sin(t * 0.8 + i * 2.7) * 12,
+        w = Math.min(20 + u * 22, x - q.a, q.b - x);
+      if (w < 6) continue;
+      c.globalAlpha = 0.34 * Math.sin(u * 3.14);
+      c.drawImage(GL.t, x - w, y - 24 - u * 72, w * 2, 58);
+    }
+    c.globalCompositeOperation = 'source-over';
+    /* bubbles come up, swell on the surface and pop */
+    const bub = stamp('toxb', 20, 20, (c) => {
+      const g = c.createRadialGradient(7, 6, 1, 10, 10, 9.5);
+      g.addColorStop(0, '#ffffe0');
+      g.addColorStop(0.35, '#e6fb52d0');
+      g.addColorStop(1, '#7f9f0ae8');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(10, 10, 9, 0, 7);
+      c.fill();
+    });
+    c.strokeStyle = '#f3ff8a';
+    c.lineWidth = 1.8;
+    for (let i = Math.floor(a / 52); i * 52 < b; i++) {
+      const s = t * (0.3 + 0.25 * hsh(i)) + hsh(i + 7) * 9,
+        u = frac(s),
+        n = Math.floor(s),
+        x = i * 52 + hsh(i * 3.1 + n * 1.7) * 50,
+        z = 3.5 + 6 * hsh(i * 5.3 + n);
+      if (x < q.a + 10 || x > q.b - 10) continue;
+      const y1 = y + wave(x, t);
+      if (u < 0.85) {
+        const k = u < 0.5 ? u * 2 : 1,
+          r = z * (0.45 + 0.55 * u);
+        c.globalAlpha = Math.min(1, u * 5) * 0.95;
+        c.drawImage(bub, x - r, y1 + 32 * (1 - k) - r * (0.4 + 0.5 * k), r * 2, r * 2);
+      } else {
+        const k = (u - 0.85) / 0.15;
+        c.globalAlpha = 1 - k;
+        c.beginPath();
+        c.ellipse(x, y1 - 3 - 5 * k, z * (1 + k), z * (0.7 + 0.4 * k), 0, 3.3, 6.12);
+        c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+}
+/* somebody falls in, and that is the end of him: one big splash and a hiss */
+function splash(p, x) {
+  const y = (POOL.find((q) => x > q.x && x < q.x + q.w) || { y: p.y }).y;
+  p.sunk = true;
+  for (const d of [-1, 0, 1]) spark(x + d * 12, y, -1.57 + d * 0.35, 9, d ? '#eaff5e' : '#c4e619', 620, 4);
+  for (const d of [-14, 14]) fx({ k: 'g', x: x + d, y: y - 6, vy: -70, l: 0.7, r: 95, c: 't' });
+  fx({ k: 'r', x, y, l: 0.35, r: 70, c: '#eaff5e' });
+  puff(x, y - 8, 6, 1.4, 90);
+  snd('land', isMe(p) ? 0.8 : 0.45, x, 0.55);
+  snd('burnup', isMe(p) ? 0.5 : 0.3, x, 1.3);
 }
 /* everything you throw */
 function thrown(c, b, t) {
@@ -959,8 +1135,14 @@ function events() {
         NUM[NUM.length - 1].n = e.n;
         break;
       }
+      case 'tox':
+        splash(e.p, x);
+        break;
       case 'die':
         fall(e.v, e.src);
+        /* in the toxic he goes under instead of flying off */
+        if (e.v.sunk) Object.assign(BODY[BODY.length - 1], { vx: 0, vy: -60, sp: 0.8 });
+        e.v.sunk = false;
         snd('die', 0.8, x);
         for (let i = 0; i < 8; i++)
           fx({
@@ -1013,8 +1195,8 @@ function events() {
         snd('power', 0.7, undefined, 1.1);
         SAY.push({ a: e.team ? 'Red team' : 'Blue team', m: 'took the middle', c: TL[e.team], t: 0 });
         if (SAY.length > 2) SAY.shift();
-        fx({ k: 'r', x: CX, y: 600, l: 0.7, r: 260, c: TC[e.team] });
-        fx({ k: 'g', x: CX, y: 560, l: 0.6, r: 260, c: e.team ? 'r' : 'b' });
+        fx({ k: 'r', x: CX, y: HY - 10, l: 0.7, r: 260, c: TC[e.team] });
+        fx({ k: 'g', x: CX, y: HY - 50, l: 0.6, r: 260, c: e.team ? 'r' : 'b' });
         break;
       case 'mp':
         if (G.state !== 'demo') {
@@ -1700,57 +1882,64 @@ function frame(dt) {
   c.drawImage(BGC, 0, 0, VW, VH * (BGC.height / BGC.width) * (LW / LH));
   c.save();
   c.translate(-ox, -oy);
-  /* furnace over the pit */
-  c.save();
-  c.translate(CX, -38);
-  c.rotate(Math.sin(t * 0.7) * 0.009);
-  c.globalCompositeOperation = 'lighter';
-  GS(c, 'o', 0, 248, 330, 0.42 + 0.07 * Math.sin(t * 7) + 0.04 * Math.sin(t * 17));
-  c.globalCompositeOperation = 'source-over';
-  c.globalAlpha = 1;
-  c.drawImage(IMG.furn, -205, -2, 410, 440);
-  c.save();
-  c.translate(0, 248);
-  c.rotate(t * 1.7);
-  c.globalAlpha = 0.96;
-  c.filter = 'none';
-  c.drawImage(IMG.rotor, -106, -106, 212, 212);
-  c.restore();
-  c.globalCompositeOperation = 'lighter';
-  GS(c, 'o', 0, 248, 120, 0.34 + 0.08 * Math.sin(t * 9));
-  c.restore();
-  c.globalAlpha = 1;
+  /* furnace over the pit, only in the plant */
+  if (!MAP) {
+    c.save();
+    c.translate(CX, -38);
+    c.rotate(Math.sin(t * 0.7) * 0.009);
+    c.globalCompositeOperation = 'lighter';
+    GS(c, 'o', 0, 248, 330, 0.42 + 0.07 * Math.sin(t * 7) + 0.04 * Math.sin(t * 17));
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.drawImage(IMG.furn, -205, -2, 410, 440);
+    c.save();
+    c.translate(0, 248);
+    c.rotate(t * 1.7);
+    c.globalAlpha = 0.96;
+    c.filter = 'none';
+    c.drawImage(IMG.rotor, -106, -106, 212, 212);
+    c.restore();
+    c.globalCompositeOperation = 'lighter';
+    GS(c, 'o', 0, 248, 120, 0.34 + 0.08 * Math.sin(t * 9));
+    c.restore();
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
   /* pit: green steam and the launch fan */
-  c.globalCompositeOperation = 'lighter';
-  GS(c, 'g', CX, 1030, 360, 0.42 + 0.06 * Math.sin(t * 2));
-  c.globalCompositeOperation = 'source-over';
-  c.globalAlpha = 1;
-  c.fillStyle = '#0c1512';
-  c.beginPath();
-  c.ellipse(CX, FAN + 6, 146, 24, 0, 0, 7);
-  c.fill();
-  c.save();
-  c.translate(CX, FAN + 6);
-  c.scale(1.32, 0.215);
-  c.rotate(t * 15);
-  c.globalAlpha = 0.9;
-  c.drawImage(IMG.rotor, -108, -108, 216, 216);
-  c.rotate(0.45);
-  c.globalAlpha = 0.4;
-  c.drawImage(IMG.rotor, -108, -108, 216, 216);
-  c.restore();
-  c.globalAlpha = 1;
-  c.drawImage(IMG.ring, CX - 170, FAN - 38, 340, 128);
-  for (let i = 0; i < 9; i++) {
-    const u = (t * 0.85 + i / 9) % 1,
-      r = 24 + u * 52;
-    c.globalAlpha = 0.42 * (1 - u) * Math.min(1, u * 7);
-    c.drawImage(IMG.fx, (i % 4) * 160, 0, 160, 160, CX - 110 + ((i * 83) % 220) - r, FAN - u * 330 - r, r * 2, r * 2);
+  if (PIT) {
+    c.globalCompositeOperation = 'lighter';
+    GS(c, 'g', CX, 1030, 360, 0.42 + 0.06 * Math.sin(t * 2));
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.fillStyle = '#0c1512';
+    c.beginPath();
+    c.ellipse(CX, FAN + 6, 146, 24, 0, 0, 7);
+    c.fill();
+    c.save();
+    c.translate(CX, FAN + 6);
+    c.scale(1.32, 0.215);
+    c.rotate(t * 15);
+    c.globalAlpha = 0.9;
+    c.drawImage(IMG.rotor, -108, -108, 216, 216);
+    c.rotate(0.45);
+    c.globalAlpha = 0.4;
+    c.drawImage(IMG.rotor, -108, -108, 216, 216);
+    c.restore();
+    c.globalAlpha = 1;
+    c.drawImage(IMG.ring, CX - 170, FAN - 38, 340, 128);
+    for (let i = 0; i < 9; i++) {
+      const u = (t * 0.85 + i / 9) % 1,
+        r = 24 + u * 52;
+      c.globalAlpha = 0.42 * (1 - u) * Math.min(1, u * 7);
+      c.drawImage(IMG.fx, (i % 4) * 160, 0, 160, 160, CX - 110 + ((i * 83) % 220) - r, FAN - u * 330 - r, r * 2, r * 2);
   }
   c.globalAlpha = 1;
+  }
+  if (MAP && !ready(MAP)) plain(c);
   for (let i = 0; i < 10; i++) {
-    const x = i * 366;
-    if (x < ox + VW + 4 && x + 366 > ox - 4) c.drawImage(IMG['a' + i], x, 0, 366.6, 1080);
+    const x = i * 366,
+      q = IMG[TILES[MAP] + i];
+    if (q && x < ox + VW + 4 && x + 366 > ox - 4) c.drawImage(q, x, 0, 366.6, 1080);
   }
   for (const b of BAR) if (b.t <= 0) c.drawImage(IMG.barrel, b.x - 24, b.y - 56, 48, 60);
   if (G.mode === 'koth') zone(c, t);
@@ -2055,6 +2244,7 @@ function frame(dt) {
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
+  if (POOL.length) toxic(c, t, ox);
   const m = me();
   if (m) {
     if (!C(m).auto && m.ch > 0 && !m.in.off) arc(c, m, m.ang);
@@ -2547,7 +2737,7 @@ function hud(c, dt) {
     const w = W * k,
       h = (H - 120) * k;
     c.drawImage(
-      stamp('map' + ((U * 50) | 0), w, h, (c) => {
+      stamp('map' + MAP + '_' + ((U * 50) | 0), w, h, (c) => {
         c.fillStyle = '#0b1417a8';
         c.fillRect(0, 0, w, h);
         c.fillStyle = '#7f979d';
@@ -2555,6 +2745,8 @@ function hud(c, dt) {
           const y = Math.max(0, r.y - 120);
           c.fillRect(r.x * k, y * k, r.w * k, Math.max(1.4, Math.min(r.y + r.h, H) * k - 120 * k - y * k));
         }
+        c.fillStyle = '#cdee1c';
+        for (const q of POOL) c.fillRect(q.x * k, (q.y - 120) * k, q.w * k, 42 * k);
       }),
       ix,
       iy,
@@ -2572,7 +2764,7 @@ function hud(c, dt) {
   if (G.mode === 'koth') {
     c.strokeStyle = G.Z.own < 0 ? '#fff' : TC[G.Z.own];
     c.lineWidth = 1.5 * U;
-    c.strokeRect(ix + (CX - 120) * k, iy + 330 * k, 240 * k, 170 * k);
+    c.strokeRect(ix + (CX - 120) * k, iy + (HY - 280) * k, 240 * k, 170 * k);
   }
   c.globalAlpha = 1;
   FEED.forEach((f, i) => {
@@ -3092,6 +3284,33 @@ $('g1').onclick = () => {
   snd('ui', 0.5);
   setM('koth');
 };
+/* the arena: a number in MAPS, or -1 for a new one by chance every match. Kept by name, so more arenas can be added later */
+let AR = 0;
+try {
+  AR = localStorage.idm_p === 'random' ? -1 : Math.max(0, MAPS.findIndex((q) => q.id === localStorage.idm_p));
+} catch (e) {}
+const arName = (i) => (i < 0 ? 'Random' : MAPS[i].name),
+  arPick = () => (AR < 0 ? (Math.random() * MAPS.length) | 0 : AR);
+/* the fight behind the menu shows the arena you chose, as soon as its pictures are there */
+function demo() {
+  const i = arPick();
+  start(0, 1, true, undefined, 'tdm', [], ready(i) ? i : 0);
+}
+function setA(i) {
+  AR = i;
+  $('ar').textContent = 'Arena: ' + arName(i);
+  try {
+    localStorage.idm_p = i < 0 ? 'random' : MAPS[i].id;
+  } catch (e) {}
+  if (i) loadB();
+  if (NET.role === 'host') NR?.presence({ A: i });
+}
+$('ar').onclick = () => {
+  audio();
+  snd('ui', 0.5);
+  setA(AR < 0 ? 0 : AR + 1 < MAPS.length ? AR + 1 : -1);
+  if (G.state === 'demo' && (AR < 0 || AR !== MAP)) demo();
+};
 function setD(i) {
   diff = i;
   DF.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
@@ -3130,7 +3349,8 @@ function go() {
   FEED = [];
   SHELL = [];
   const fr = NET.role === 'host' ? hostFriends() : [];
-  start(merc, diff, false, LOADS, mode, fr);
+  start(merc, diff, false, LOADS, mode, fr, arPick());
+  if (MAP) loadB();
   LOADS = G.me.load;
   if (NET.role === 'host') hostBegin();
   versus.n++;
@@ -3163,7 +3383,7 @@ $('play').onclick = $('again').onclick = go;
 $('back').onclick = () => {
   snd('ui', 0.5);
   G.cl = false;
-  start(0, 1, true);
+  demo();
   pick(merc);
   music('menu');
   show('menu');
@@ -3581,7 +3801,7 @@ async function hostRoom() {
     NET.role = null;
     return netUI();
   }
-  NR.presence({ r: 'h', n: nick() });
+  NR.presence({ r: 'h', n: nick(), A: AR });
   RM.presence({ room: { c: NET.code, n: nick(), t: NET.took | 0 } });
   netUI();
 }
@@ -3618,7 +3838,7 @@ function netLeave(why) {
     FX = [];
     NUM = [];
     BODY = [];
-    start(0, 1, true);
+    demo();
     music('menu');
     show('net');
   } else
@@ -3713,11 +3933,11 @@ function hostBegin() {
 }
 function hostTell() {
   const who = G.P.filter((p) => p.net).map((p) => [p.net.peer, pi(p)]);
-  NET.mb = 60 + JSON.stringify(who).length + G.P.length * 66;
+  NET.mb = 80 + JSON.stringify(who).length + G.P.length * 66;
   NR.presence({
     r: 'h',
     n: nick(),
-    M: { g: NET.g, mode: G.mode, P: G.P.map((p) => [p.hum && !p.net ? nick() : p.name, p.hum ? 1 : 0, loadS(p.load)]), who },
+    M: { g: NET.g, mode: G.mode, map: MAP, P: G.P.map((p) => [p.hum && !p.net ? nick() : p.name, p.hum ? 1 : 0, loadS(p.load)]), who },
   });
 }
 function hostAdopt() {
@@ -3862,6 +4082,9 @@ function hostNotes() {
           else NET.agg.set(k, [pi(e.v), pi(e.src), e.n, e.big ? 1 : 0]);
           if (e.big) NET.aggT = 0;
         }
+        break;
+      case 'tox':
+        note('T', pi(e.p), r0(e.x));
         break;
       case 'die':
         note('k', pi(e.v), pi(e.src));
@@ -4168,7 +4391,7 @@ function guestHears() {
   for (const e of S.E)
     if (e[0] > NET.done) {
       NET.done = e[0];
-      const mine = e.slice(3).includes(pi(m)) && 'dqkhotwgcRWGP'.includes(e[2]);
+      const mine = e.slice(3).includes(pi(m)) && 'dqkhotwgcRWGPT'.includes(e[2]);
       if (mine || e[2] === 'e') hear(e);
       else NET.queue.push(e);
     }
@@ -4190,7 +4413,8 @@ function guestBegin(M, S, seat) {
   SAY = [];
   FEED = [];
   SHELL = [];
-  start(0, 1, false, null, M.mode === 'koth' ? 'koth' : 'tdm');
+  start(0, 1, false, null, M.mode === 'koth' ? 'koth' : 'tdm', [], Number.isInteger(M.map) && MAPS[M.map] ? M.map : 0);
+  if (MAP) loadB();
   G.cl = true;
   G.ev = [];
   G.P.forEach((p, i) => {
@@ -4240,7 +4464,7 @@ function hear(e) {
       q('end', { win: a[0] < 0 ? -1 : a[0] === me.team ? 0 : 1 });
       break;
     case 'C':
-      q('cap', { team: a[0] ? 1 : 0, x: CX, y: 540 });
+      q('cap', { team: a[0] ? 1 : 0, x: CX, y: HY - 70 });
       break;
     case 'p':
       q('spawn', { ...at(P(a[0])), p: P(a[0]) });
@@ -4307,6 +4531,9 @@ function hear(e) {
     case 'B':
       for (let i = G.B.length; i--;) if (G.B[i].t === 12 && G.B[i].p === P(a[0]) && P(a[0]) !== me) G.B.splice(i, 1);
       if (P(a[0]) !== me) q('blink', { x: a[1], y: a[2], x2: a[3], y2: a[4], p: P(a[0]) });
+      break;
+    case 'T':
+      if (P(a[0])) q('tox', { x: num2(a[1], 0, W), y: P(a[0]).y, p: P(a[0]) });
       break;
     case 'F':
       q('fade', { x: a[0], y: a[1] });
@@ -4541,7 +4768,7 @@ async function callFriend() {
 }
 async function answer(p) {
   if (G.state === 'play' || G.state === 'end') {
-    start(0, 1, true);
+    demo();
     music('menu');
   }
   show('net');
@@ -4564,6 +4791,11 @@ function lobby() {
 function setT(id, t) {
   if ($(id).textContent !== t) $(id).textContent = t;
 }
+/* guest: the arena the host has chosen */
+const hostArena = () => {
+  const a = TEAM.find((p) => p.peer === NET.host)?.presence.A;
+  return Number.isInteger(a) && (a === -1 || MAPS[a]) ? ' Arena: ' + arName(a) + '.' : '';
+};
 function netUI() {
   const o = open(),
     f = others(),
@@ -4635,7 +4867,7 @@ function netUI() {
               ? 'Waiting for your friend to open the link. Keep this open.'
               : 'Connecting…'
             : 'Calling ' + (f.length ? fname(f[0]) : 'your friend') + '…'
-        : 'Waiting for ' + NET.hostName + ' to start…',
+        : 'Waiting for ' + NET.hostName + ' to start…' + hostArena(),
     );
   }
 }
@@ -4704,12 +4936,14 @@ async function boot0() {
   await prep();
   TOGPU.push('heads', ...Array.from({ length: 12 }, (_, i) => 'm' + i));
   setM(mode);
+  setA(AR);
   netInit();
+  setTimeout(loadB, 2500);
   merc = clamp(merc | 0, 0, NC - 1);
   setD(clamp(diff, 0, 2) || 0);
   size();
   pick(merc);
-  start(0, 1, true);
+  demo();
   show('menu');
   $('load').remove();
   last = performance.now();

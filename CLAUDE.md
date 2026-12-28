@@ -10,6 +10,7 @@ One page, no framework, no server. The owner is not a programmer: talk to him in
 4. `sh dev/publish.sh "what changed"` saves to `main` and updates the live page (branch `gh-pages`). It shows up within about 10 minutes. Everybody has to close the game fully and open it again. Players on different versions should not play together.
 
 If a push is refused, the Claude GitHub App has no access to this project: github.com/apps/claude/installations/select_target, pick the account, add dream-mayhem, Save.
+`sh dev/trial.sh "what is new"` puts the game on a page of its own, https://venislavchbusiness-vcpwrt.github.io/dream-mayhem/test/, for him to play before it goes live. The live game is not touched; `publish.sh` takes the test page away again.
 Work on a branch or test locally first when a change is big. `gh-pages` holds only the game, nothing from `dev/`.
 
 ## What the owner wants (keep to this)
@@ -26,7 +27,10 @@ Work on a branch or test locally first when a change is big. `gh-pages` holds on
 - Our own look, names, sounds, music and arena. The rules are modelled on a discontinued arena shooter he used to play. Never add that game's art, sounds, names, maps or code.
 - The mercs are Borsuk, Yastreb, Kuker, Panela, Iskra, Samodiva. Never name one Veni or Icko.
 
+- Arenas: more of them, each made for one way to fight, like the maps in CS, and all of them on the core we have: same size, speed and rules. No gimmicks. He sent the old game's files and videos on 24 and 25 December (his uploads): look there first for how something played, then build our own layout.
+
 ## Where things are
+- `MAPS` in `rules.js` is the list of arenas (blue half only, mirrored). 0 the plant, all-round. 1 Toxic, for close fights: walls cut the long views and the low ground kills at once; whoever hit you in the last 5 seconds gets the kill. `setMap` switches, `POOL` is the toxic, `SURF[i].bad` ground bots must not use, `PIT` is there a fan. Pictures: `img/a0..9` and `b0..9` (`dev/art/toxic.c`, `sh dev/art/make.sh toxic`). `node arenas.js 60` measures how open an arena is and who wins there, `phone/arenas.py` the menu, the look and two phones.
 - `dev/src/rules.js` the game itself, 60 steps a second, no drawing: mercs (`CLS`), perks (`PERK`), abilities (`ABIL`), sentries (`SENT`, `SHPS`), orb powers (`POW`), arena (`R`, `PICK`), damage, bots (`bot`, `BE` how well each merc is played, `SK` skill per difficulty), `tick`. Runs in node, so tests are fast.
 - `dev/src/game.js` everything you see and touch: `frame` draws, `events` turns rule events into sounds and effects, `arc` is the aim preview, `hud`, `pads` and `slots` are the buttons, `readInput` the thumbs, `netInit` to `guestSend` online play, `netUI` the "Play together" screen, `sharp` lowers sharpness on slow phones, `loop` runs it all. `lead` draws real in-between pictures on 90 and 120 Hz screens, `beat` evens out the clock, `warmUp` hands the merc sheets to the graphics chip in the menu. He wants it smooth as butter: check `smooth.py` after touching any of this.
 - `dev/src/art.js` draws the mercs (`anim` = springs and timing, `drawMerc` = picks a picture for the legs and one for the upper body) and all icons (`icon0`). `tipOf` in `game.js` is where the gun ends in the picture: flashes and shots start there and fly straight to where they really go (`ease`), the rules don't know about it.
@@ -77,5 +81,5 @@ In `dev/test/phone`, a real browser (python playwright, Chrome; for `link.py` ru
 For balance changes run `balance.js` more than once: 20 matches are noise.
 
 ## Not done yet, in the order the owner knows
-More arenas, levels and ranks, a solo campaign that gets harder but stays fair, more mercs. Known weak spot: Samodiva on king of the hill (a weak player wins about a third).
+More arenas (a third one, moving lifts), levels and ranks, a solo campaign that gets harder but stays fair, more mercs. Known weak spot: Samodiva on king of the hill (a weak player wins about a third).
 Never confirmed on real phones: lag between two phones, frame rate on older phones, how the sounds feel.
