@@ -3,6 +3,9 @@
 #define main arena_main
 #include "arena.c"
 #undef main
+#ifdef TMAIN
+#define main TMAIN
+#endif
 enum{LIP=30,TOPC,HAZ,WET,GOO,DIM,SIGHT,CAGE};
 static float PL[3][2]={{630,1010},{1430,2230},{W-1010,W-630}};
 static float DR[200][4];static int nd;static void drip(float x,float y,float l,float w){float a[]={x,y,l,w};memcpy(DR[nd++],a,16);}
@@ -82,4 +85,7 @@ int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.36f,.80f,.62f));F
   /* legs of the middle platform, dark and behind */float lx=XX(1752,0);B(lx,-740,-34,7,102,6,1.5f,DIM);for(int k=0;k<4;k++)B(lx,-668-k*34,-30,9,2,8,.8f,DIM);
  }
  C(1752,-660,-34,W-1752,-760,-34,2.6f,DIM);C(W-1752,-660,-34,1752,-760,-34,2.6f,DIM);
+ /* the ceiling of the hall: beams, a pipe and long lamps. The lab behind it is lab.c */
+ B(W/2,-6,-10,W/2,9,34,2,DIM);B(W/2,-17,16,W/2,4,10,1,STEEL);CX_(W/2,-30,-16,W/2,7,1,COPP);for(int i=0;i<41;i++){float x=20+i*90.5f;B(x,-16,-4,5,13,26,1.5f,STEEL);S(x,-17,27,2.2f,RUST);CX_(x,-30,-16,3.5f,9.5f,1,STEEL);}
+ for(int i=0;i<12;i++){float x=160+i*303.6f;C(x-34,-14,8,x-34,-34,8,1.6f,DARKM);C(x+34,-14,8,x+34,-34,8,1.6f,DARKM);B(x,-37,8,54,5,9,2,DARKM);B(x,-42.5f,8,48,2.4f,6,1.5f,LAMP);}
  basin(1430,2230);deck2(W/2-114,610,228,1,1);printf("prims %d\n",np);sprintf(n,"%s/toxic.raw",v[1]);render(n,map,mt2,0,-1080,W,1080,ppu,-60,60,.16f,S_,46);return 0;}
