@@ -292,6 +292,8 @@ const MAPS = [
     box: 40, // the cover on the middle platform is this high, the orbs float over it
     long: true, // archers and snipers keep further away here
     far: [150, 230, 1.5], // arrows and sniper shots hit harder the further they fly: from 150 px on, over the next 230 px, up to 1.5 times on top
+    view: 1.4, // everybody sees this much further here, bots too
+    reach: 900, // and the sniper's bullet flies this far (547 elsewhere)
     fade: [120, 150, -0.5], // and minigun bullets get weaker, down to half
     mid: 575,
     half: [
@@ -1517,11 +1519,13 @@ const PH = {
   11: { l: 0.52 },
   12: { g: 513, l: 15 },
 };
+/* how far a weapon reaches in this arena */
+const reach = (c) => (c.t === 'rifle' && MAPS[MAP].reach) || c.range;
 function shoot(b) {
   const q = PH[b.t];
   if (q) {
     b.g = q.g || 0;
-    b.life = q.l;
+    b.life = b.t === 9 ? reach({ t: 'rifle', range: 547 }) / 1026 : q.l;
     const v = Math.hypot(b.vx, b.vy) || 1;
     b.dr = q.dr || 0;
     b.dx = b.vx / v;
@@ -1696,13 +1700,13 @@ function bot(p, dt) {
     a.q = q;
     a.los =
       q &&
-      Math.abs(q.x - p.x) < SEEX &&
-      Math.abs(q.y - p.y) < SEEY &&
+      Math.abs(q.x - p.x) < SEEX * (MAPS[MAP].view || 1) &&
+      Math.abs(q.y - p.y) < SEEY * (MAPS[MAP].view || 1) &&
       !(q.gh > 0 && Math.hypot(q.x - p.x, q.y - p.y) > 110) &&
       !blocked(p.x, cy(p), q.x, q.sen ? q.y - 18 : cy(q), q.sen ? q.spot.r : null);
     a.dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 1e9;
     const far = MAPS[MAP].long && c.want > 300,
-      want = far ? Math.min(c.range * 0.88, 520) : c.want;
+      want = far ? 600 : c.want;
     let gx = null,
       gs = -1;
     a.heal = false;
@@ -1810,7 +1814,7 @@ function bot(p, dt) {
           for (const x of stand(s, 26)) {
             const e = Math.hypot(x - q.x, s.y - q.y),
               d = Math.hypot(x - p.x, (s.y - p.y) * 1.4) + (far && s.y > 600 ? 450 : 0);
-            if (e > (far ? 330 : 200) && e < (far ? Math.min(c.range, 560) : 500) && d < bd && see(x, s.y)) {
+            if (e > (far ? 330 : 200) && e < (far ? 720 : 500) && d < bd && see(x, s.y)) {
               bd = d;
               gx = x;
               gs = i;
@@ -1975,7 +1979,7 @@ function bot(p, dt) {
     a.stuck = 0;
     if (a.heal && a.gx !== null) n.mx = Math.abs(a.gx - p.x) > 8 ? Math.sign(a.gx - p.x) : 0;
     else if (q) {
-      const want = (MAPS[MAP].long && c.want > 300 ? Math.min(c.range * 0.88, 520) : c.want) * 0.92,
+      const want = (MAPS[MAP].long && c.want > 300 ? 600 : c.want) * 0.92,
         d = (a.los ? q.x : (a.ex ?? q.x)) - p.x;
       if (!a.los && Math.abs(d) < 26) {
         n.mx = 0;
@@ -2081,7 +2085,7 @@ function bot(p, dt) {
     RE = reactE(p),
     AE = aimE(p);
   if (
-    (q && a.los && a.see > RE && a.dist < c.range + (c.auto ? 40 : c.t === 'shot' ? 10 : 0) && !q.inv) ||
+    (q && a.los && a.see > RE && a.dist < reach(c) + (c.auto ? 40 : c.t === 'shot' ? 10 : 0) && !q.inv) ||
     (!c.auto && p.was && q)
   ) {
     const v = B ? arrowV(1) : c.spd,

@@ -738,7 +738,7 @@ function music(n, force) {
   s.start(0, 0.1);
   cur = { n, s, g };
 }
-const vol = (x) => (x === undefined ? 1 : clamp(1.2 - Math.abs(x - cam.x) / 850, 0, 1));
+const vol = (x) => (x === undefined ? 1 : clamp(1.2 - Math.abs(x - cam.x) / (850 * (MAPS[MAP]?.view || 1)), 0, 1));
 function snd(k, v = 1, x, rate = 1, gap = 0) {
   if (!AC || !sndOn || !BUF.fx || AC.state !== 'running') return;
   v *= vol(x);
@@ -1608,16 +1608,21 @@ function mending(dt) {
 }
 function follow(dt) {
   mending(dt);
-  const m = G.me;
+  const m = G.me,
+    V = MAPS[MAP].view || 1,
+    /* the long arena: archers and snipers look further ahead while they aim, like through a scope */
+    sc = V > 1 && m && !m.dead && m.in.aim !== null && ['bow', 'rifle'].includes(C(m).t);
   {
     const q =
       G.state === 'demo' || !m
         ? 1.22
         : G.ready > 0
-          ? 1 + 0.92 * Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4)
+          ? lerp(V, 1.92, Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4))
           : m.dead
-            ? 1.12
-            : 1;
+            ? 1.12 * V
+            : sc
+              ? 1.15 * V
+              : V;
     ZM = G.ready > 0 && G.state === 'play' ? q : lerp(ZM, q, 1 - Math.exp(-dt * 4));
     if (Math.abs(ZM - q) < 0.002) ZM = q;
     VW = BW * ZM;
@@ -1637,7 +1642,7 @@ function follow(dt) {
     y = home ? 440 : k ? k.y - 70 : Math.min(m.y, 760);
   } else {
     const a = m.in.aim;
-    x = m.x + (a !== null ? Math.cos(a) * (C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
+    x = m.x + (a !== null ? Math.cos(a) * (sc ? 380 : C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
     y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
   }
   const s = 1 - Math.exp(-dt * (m?.dead ? 3 : G.ready > 0 ? 8 : 3.9)),
@@ -1725,7 +1730,7 @@ function arc(c, m, a, ab) {
     GS(c, full ? 'w' : hit ? 'r' : 'b', ex, ey, 14, 0.8);
     c.globalAlpha = 1;
   };
-  if (!ab && C(m).t === 'rifle') return line(C(m).range, m.ch >= 1);
+  if (!ab && C(m).t === 'rifle') return line(reach(C(m)), m.ch >= 1);
   if (k === 'rocket') return line(700);
   if (k === 'hook') return line(445);
   if (k === 'saw') {
@@ -2550,11 +2555,15 @@ function frame(dt) {
     }
     c.globalAlpha = 1;
   }
-  /* bars */
+  /* bars. Where the camera is further out, they and the damage numbers keep their size on the screen */
+  const big = MAPS[MAP].view ? clamp(ZM, 1, 1.6) : 1;
   for (const p of L) {
     if (p.gh > 0 && G.me && p.team !== G.me.team) continue;
-    const x = p.x,
-      y = p.y - CLS[p.cls].h - 25,
+    c.save();
+    c.translate(p.x, p.y - CLS[p.cls].h - 13);
+    c.scale(big, big);
+    const x = 0,
+      y = -12,
       w = 56,
       own = p === G.me,
       col = own ? '#7be04f' : TC[p.team];
@@ -2590,6 +2599,7 @@ function frame(dt) {
                   ? ['Haste', '#ffb35c']
                   : [p.name, own ? '#c9ffb0' : TL[p.team]];
     txt(c, st[0], x, y - 5, 13, st[1], 'center', F2, 2.6);
+    c.restore();
   }
   for (let i = NUM.length; i--;) {
     const n = NUM[i];
@@ -2601,7 +2611,7 @@ function frame(dt) {
     const u = n.t / 0.85,
       k = n.t < 0.09 ? 1.5 - n.t * 5.5 : 1;
     c.globalAlpha = u > 0.6 ? (1 - u) / 0.4 : 1;
-    txt(c, n.s, n.x + n.dx * u, n.y - 46 * Math.sqrt(u), n.z * k, n.c, 'center', F1, 3.4);
+    txt(c, n.s, n.x + n.dx * u, n.y - 46 * Math.sqrt(u), n.z * k * big, n.c, 'center', F1, 3.4);
     c.globalAlpha = 1;
   }
   c.restore();
