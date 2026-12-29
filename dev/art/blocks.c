@@ -3,7 +3,7 @@
 #define TMAIN toxic_main
 #include "toxic.c"
 #undef main
-#define DECKS {400,575,110,0},{840,575,100,0},{870,440,130,0},{1010,695,100,0},{1480,560,90,0},{1590,690,90,0}
+#define DECKS {400,575,110,0},{840,575,100,0},{870,440,130,0},{1480,560,90,0}
 enum{PAN=70,PAN2,WARM,GLASS,BRICK,TAR,WHITE,CLO1,CLO2,CLO3,PURP,CASE,CASED};
 static mat mt4(int m,v3 p,v3 n){mat a;float g=fbm(mul(p,.045f),5),f=fbm(mul(p,.3f),3),r=ss(.52f,.70f,fbm(V(p.x*.06f,p.y*.018f,p.z*.06f),4)),w=ss(.55f,.68f,fbm(add(mul(p,.09f),V(5,5,5)),4));
  switch(m){case PAN:a=M(0x8d8578,.92f,0);a.c=mul(a.c,.55f+.7f*g);a.c=mul(a.c,.85f+.3f*f);a.c=mixv(a.c,hexc(0x4a3a2c),.55f*r);a.c=mixv(a.c,hexc(0x6f6a60),.4f*w);return a;
@@ -37,12 +37,14 @@ static void nest(float x,float y,float w,float h,int pt,float to){deck2(x,y,w,1,
  {float a=x+8,e=x+w-8;for(int i=0;i<=8;i++)B(a+(e-a)*i/8,y+11,-38,1.1f,11,1.1f,.4f,DIM);B((a+e)/2,y+22,-38,(e-a)/2,1.5f,1.6f,.5f,DIM);}}
 /* the covered stretch of the street: a low concrete roof that hangs between the legs of the nest */
 static void roof(float x,float y,float w,float h,int pt){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,30,2,PAN2);B(x+w/2,y-2.4f,-2,w/2+1,2.4f,31,1,LIP);B(x+w/2,y-h/2-2,28.6f,w/2-3,h/2-4.5f,1.6f,.5f,pt);B(x+w/2,y-h/2,-37,w/2+18,5,4,1,DIM);for(int i=0;i<2;i++)B(i?x+w-8:x+8,y-h/2,-26,5,7,14,1,DIM);B(x+w/2,y-h-1.6f,8,16,1.8f,5,.8f,LAMP);}
+/* a solid step: concrete that stops shots, on two dark posts */
+static void step(float x,float y,float w,float h,int pt,float to){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,28,2,PAN2);B(x+w/2,y-2.6f,-2,w/2+1,2.6f,29,1,LIP);B(x+w/2,y-h/2-2,26.6f,w/2-3,h/2-6,1.6f,.5f,pt);B(x+w/2,y-h+2.6f,26.8f,w/2,2.4f,1.8f,.5f,HAZ);for(int i=0;i<2;i++){float q=i?x+w-14:x+14;B(q,(y-h-to)/2,-38,4.5f,(y-h+to)/2,4.5f,1,DIM);B(q,-to+4,-38,10,4,8,1,DIM);}B(x+w/2,y-h-2,6,12,1.8f,5,.8f,LAMP);}
 static void slabs(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,27,3,PAN2);B(x+w/2,y-2.6f,-2,w/2+1,2.6f,28,1,LIP);for(int i=0;i<2;i++)B(x+w*(.3f+.4f*i),y-h/2-2,25.6f,3,h/2-6,1.4f,.5f,BLK);B(x+w/2,y-h+5,25.6f,w/2,3,1.4f,.5f,HAZ);}
 int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));FILL=nrm(V(.7f,.2f,.7f));float ppu=atof(v[2]);int S_=atoi(v[3]);char n[99];pixhook=ph;sd=29;memset(PL,0,sizeof PL);
  np=0;nd=0;
  for(int i=0;i<2;i++){int pt=i?PAINTR:PAINTB;
   pan(XX(-10,80),-420,80,1600,1,pt);pan(XX(70,640),695,640,405,0,pt);pan(XX(710,1120),815,1120,285,1,pt);vessel(XX(90,270),445,270,120,pt);
-  slabs(XX(1000,60),775,60,40);slabs(XX(1440,60),775,60,40);
+  slabs(XX(1000,60),765,60,50);slabs(XX(1440,60),765,60,50);step(XX(1010,100),695,100,24,pt,815);step(XX(1590,90),690,90,24,pt,815);
   float d[][4]={DECKS};for(int j=0;j<(int)(sizeof d/sizeof*d);j++)deck2(XX(d[j][0],d[j][2]),d[j][1],d[j][2],0,0);
   mast(XX(420,0),695,120);mast(XX(566,0),455,84);dish(XX(676,0),455,i?-1:1);{float a=372,e=536;rail(i?W-e:a,i?W-a:e,-695,-42,DIM);}
   pan(XX(540,170),455,170,240,1,pt);nest(XX(1130,220),400,220,24,pt,815);roof(XX(1170,140),700,140,18,pt);

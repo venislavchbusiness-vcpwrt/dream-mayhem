@@ -1606,6 +1606,7 @@ function mending(dt) {
     }
   }
 }
+let camL = 0; // the long arena looks ahead slowly, so that turning round does not throw the picture about
 function follow(dt) {
   mending(dt);
   const m = G.me,
@@ -1621,7 +1622,7 @@ function follow(dt) {
           : m.dead
             ? 1.12 * V
             : sc
-              ? 1.15 * V
+              ? MAPS[MAP].scope
               : V;
     ZM = G.ready > 0 && G.state === 'play' ? q : lerp(ZM, q, 1 - Math.exp(-dt * 4));
     if (Math.abs(ZM - q) < 0.002) ZM = q;
@@ -1642,7 +1643,7 @@ function follow(dt) {
     y = home ? 440 : k ? k.y - 70 : Math.min(m.y, 760);
   } else {
     const a = m.in.aim;
-    x = m.x + (a !== null ? Math.cos(a) * (sc ? 380 : C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
+    x = m.x + (a !== null ? Math.cos(a) * (sc ? 380 : C(m).t === 'rifle' ? 210 : 78) : (MAPS[MAP].ahead ? (camL = lerp(camL, m.face * MAPS[MAP].ahead, 1 - Math.exp(-dt * 2.2))) : m.face * 74));
     y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
     /* the long arena: nest and street both stay in the picture, not half a screen of sky */
     if (V > 1) y = lerp(y, 630, 0.5);

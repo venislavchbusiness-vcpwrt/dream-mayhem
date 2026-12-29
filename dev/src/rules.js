@@ -291,7 +291,10 @@ const MAPS = [
     fan: false,
     box: 40, // the cover on the middle platform is this high, the orbs float over it
     long: true, // archers and snipers keep further away here
-    view: 1.4, // everybody sees this much further here, bots too
+    view: 1.2, // the camera is this much further out. More than that and a jump looks like on the moon: same time, less screen
+    ahead: 200, // so it looks further ahead instead (74 elsewhere)
+    scope: 1.6, // and this far out while an archer or sniper aims
+    sight: 1.4, // how much further the bots see
     reach: 900, // and the sniper's bullet flies this far (547 elsewhere)
     mid: 575,
     half: [
@@ -302,16 +305,16 @@ const MAPS = [
       [540, 455, 170, 240, 's'],
       [1790, 601, 40, 104, 's'],
       [1805, 535, 25, 40, 's'],
-      [1000, 775, 60, 40, 's'],
+      [1000, 765, 60, 50, 's'],
       [1170, 700, 140, 18, 's'],
-      [1440, 775, 60, 40, 's'],
+      [1440, 765, 60, 50, 's'],
       [400, 575, 110, 24, 'p'],
       [840, 575, 100, 24, 'p'],
       [870, 440, 130, 24, 'p'],
-      [1010, 695, 100, 24, 'p'],
+      [1010, 695, 100, 24, 's'],
       [1130, 400, 220, 24, 'p'],
       [1480, 560, 90, 24, 'p'],
-      [1590, 690, 90, 24, 'p'],
+      [1590, 690, 90, 24, 's'],
     ],
     pick: [
       [610, 455, 0],
@@ -1722,8 +1725,8 @@ function bot(p, dt) {
     a.q = q;
     a.los =
       q &&
-      Math.abs(q.x - p.x) < SEEX * (MAPS[MAP].view || 1) &&
-      Math.abs(q.y - p.y) < SEEY * (MAPS[MAP].view || 1) &&
+      Math.abs(q.x - p.x) < SEEX * (MAPS[MAP].sight || 1) &&
+      Math.abs(q.y - p.y) < SEEY * (MAPS[MAP].sight || 1) &&
       !(q.gh > 0 && Math.hypot(q.x - p.x, q.y - p.y) > 110) &&
       !blocked(p.x, cy(p), q.x, q.sen ? q.y - 18 : cy(q), q.sen ? q.spot.r : null);
     a.dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 1e9;
@@ -2056,7 +2059,9 @@ function bot(p, dt) {
         n.mx = Math.abs(sx - p.x) > 8 ? Math.sign(sx - p.x) : 0;
       } else n.mx = Math.abs(tx - p.x) > 8 ? Math.sign(tx - p.x) : 0;
       const lands = p.y < nx.y + 1 && p.x > nx.x1 + 4 && p.x < nx.x2 - 4;
-      if (!lands && p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
+      /* and no second jump when the place is still too far away for it: he comes down and runs on */
+      const near = Math.max(0, nx.x1 - p.x, p.x - nx.x2) < 230 || deep || !S;
+      if (!lands && near && p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
         n.jump = true;
         a.jt = 0.25;
       }
