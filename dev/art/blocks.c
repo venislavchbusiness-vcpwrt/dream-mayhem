@@ -35,6 +35,8 @@ static void doors(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2,-4,w/2,h/2
 static void nest(float x,float y,float w,float h,int pt,float to){deck2(x,y,w,1,0);y=-y;B(x+w/2,y-19,20,w/2-4,4.2f,2,1,pt);
  for(int i=0;i<2;i++){float q=i?x+w-26:x+26,a=y-h,b=-to;B(q,(a+b)/2,-38,6,(a-b)/2,5,1,DIM);B(q,b+4,-38,13,4,9,1,DIM);}for(int k=0;k<2;k++){float t=y-h-6-k*((to+y-h-26)/2),u=t-(to+y-h-26)/2;C(x+26,t,-38,x+w-26,u,-38,2.4f,DIM);C(x+w-26,t,-38,x+26,u,-38,2.4f,DIM);C(x+26,u,-38,x+w-26,u,-38,2,DIM);}
  {float a=x+8,e=x+w-8;for(int i=0;i<=8;i++)B(a+(e-a)*i/8,y+11,-38,1.1f,11,1.1f,.4f,DIM);B((a+e)/2,y+22,-38,(e-a)/2,1.5f,1.6f,.5f,DIM);}}
+/* the covered stretch of the street: a low concrete roof that hangs between the legs of the nest */
+static void roof(float x,float y,float w,float h,int pt){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,30,2,PAN2);B(x+w/2,y-2.4f,-2,w/2+1,2.4f,31,1,LIP);B(x+w/2,y-h/2-2,28.6f,w/2-3,h/2-4.5f,1.6f,.5f,pt);B(x+w/2,y-h/2,-37,w/2+18,5,4,1,DIM);for(int i=0;i<2;i++)B(i?x+w-8:x+8,y-h/2,-26,5,7,14,1,DIM);B(x+w/2,y-h-1.6f,8,16,1.8f,5,.8f,LAMP);}
 static void slabs(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,27,3,PAN2);B(x+w/2,y-2.6f,-2,w/2+1,2.6f,28,1,LIP);for(int i=0;i<2;i++)B(x+w*(.3f+.4f*i),y-h/2-2,25.6f,3,h/2-6,1.4f,.5f,BLK);B(x+w/2,y-h+5,25.6f,w/2,3,1.4f,.5f,HAZ);}
 int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));FILL=nrm(V(.7f,.2f,.7f));float ppu=atof(v[2]);int S_=atoi(v[3]);char n[99];pixhook=ph;sd=29;memset(PL,0,sizeof PL);
  np=0;nd=0;
@@ -43,7 +45,7 @@ int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));F
   slabs(XX(1000,60),775,60,40);slabs(XX(1440,60),775,60,40);
   float d[][4]={DECKS};for(int j=0;j<(int)(sizeof d/sizeof*d);j++)deck2(XX(d[j][0],d[j][2]),d[j][1],d[j][2],0,0);
   mast(XX(420,0),695,120);mast(XX(566,0),455,84);dish(XX(676,0),455,i?-1:1);{float a=372,e=536;rail(i?W-e:a,i?W-a:e,-695,-42,DIM);}
-  pan(XX(540,170),455,170,240,1,pt);nest(XX(1130,220),400,220,24,pt,815);
+  pan(XX(540,170),455,170,240,1,pt);nest(XX(1130,220),400,220,24,pt,815);roof(XX(1170,140),700,140,18,pt);
   /* on the low roof, dark and behind: vents, a lift room, washing on a line */{float x=XX(800,0);B(x,-775,-34,34,40,10,2,DIM);B(x,-733,-34,38,3,12,1,DIM);for(int j=0;j<4;j++)B(x,-752-j*10,-23,20,2.6f,1.4f,.4f,BLK);
    for(int q=0;q<2;q++){x=XX(q?1520:960,0);cyl(x,-770,-815,-34,9,DIM);cyl(x,-762,-772,-34,13,DIM);cyl(x+24,-784,-815,-34,6,DIM);cyl(x+24,-779,-786,-34,9,DIM);}
    float a=XX(1376,0),e=XX(1500,0);C(a,-815,-36,a,-752,-36,2,DIM);C(e,-815,-36,e,-752,-36,2,DIM);C(a,-754,-36,e,-754,-36,.6f,DIM);for(int j=0;j<4;j++)B(a+(e-a)*(.16f+.225f*j),-767-R1()*3,-36,10,12,1,.6f,j==1?CLO2:j==2?CLO3:PAN2);}

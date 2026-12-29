@@ -40,7 +40,7 @@ with game() as (b, U):
     g.evaluate(PUT, [[1500, 560], None, None, [1700, 610]]); wait(600); g.screenshot(path=f'{OUT}/plant.png'); g.close()
     # Panelki starts, with its pictures
     g = phone(b, U, er); arena(g, 'Panelki'); wait = g.wait_for_timeout; wait(2500); ok('the pictures of Panelki are there', g.evaluate("[...Array(10)].every((_,i)=>X.IMG['c'+i])&&!!X.IMG.dusk&&!!X.IMG.city")); g.tap('#play'); wait(400); ok('Panelki starts', g.evaluate('X.G.map') == 2)
-    for n, L in (('mid', [[1800, 575], [1620, 695], None, [1890, 575], [2060, 695]]), ('nest', [[1240, 400], [930, 440], None, [1525, 560], [1700, 815]]), ('street', [[1560, 815], [1400, 815], None, [2050, 815], None]), ('home', [[640, 455], [450, 575], None, [890, 575], [1060, 695]])): g.evaluate(PUT, L); wait(900); g.screenshot(path=f'{OUT}/panelki-{n}.png')
+    for n, L in (('mid', [[1800, 575], [1620, 695], None, [1890, 575], [2060, 695]]), ('nest', [[1240, 400], [930, 440], None, [1525, 560], [1700, 815]]), ('street', [[1240, 815], [1400, 815], None, [1080, 815], None]), ('home', [[640, 455], [450, 575], None, [890, 575], [1060, 695]])): g.evaluate(PUT, L); wait(900); g.screenshot(path=f'{OUT}/panelki-{n}.png')
     g.close()
     # two phones: the arena is the host's, also for somebody who comes back
     br = subprocess.Popen(['node', 'relay.js', '9101'], cwd=HERE + '/..', stdout=subprocess.PIPE); br.stdout.readline(); I = "window.LINKTEST={relays:['ws://127.0.0.1:9101'],ice:[],nortc:true}"

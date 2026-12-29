@@ -929,7 +929,8 @@ const MAPS = [
     fan: false,
     box: 40, // the cover on the middle platform is this high, the orbs float over it
     long: true, // archers and snipers keep further away here
-    far: [150, 350, 1.5], // arrows and sniper shots hit harder the further they fly: from 150 px on, over the next 350 px, up to 1.5 times on top
+    far: [150, 230, 1.5], // arrows and sniper shots hit harder the further they fly: from 150 px on, over the next 230 px, up to 1.5 times on top
+    fade: [120, 150, -0.5], // and minigun bullets get weaker, down to half
     mid: 575,
     half: [
       [0, -400, 70, 1500, 's'],
@@ -940,6 +941,7 @@ const MAPS = [
       [1790, 601, 40, 104, 's'],
       [1805, 535, 25, 40, 's'],
       [1000, 775, 60, 40, 's'],
+      [1170, 700, 140, 18, 's'],
       [1440, 775, 60, 40, 's'],
       [400, 575, 110, 24, 'p'],
       [840, 575, 100, 24, 'p'],
@@ -3093,7 +3095,7 @@ function stepB(dt) {
         }
       } else if (v) {
         const ar = b.t === 1 || b.t === 9;
-        const F = ar && !v.sen && MAPS[MAP].far,
+        const F = !v.sen && (ar ? MAPS[MAP].far : !b.t && CLS[own.cls].t === 'gun' && MAPS[MAP].fade),
           far = F ? 1 + F[2] * clamp((Math.hypot(x - b.ox, y - b.oy) - F[0]) / F[1], 0, 1) : 1;
         hit(v, Math.round(b.dmg * far), own, Math.sign(b.vx) * (ar ? 90 : b.t === 5 ? 3 : 4), ar ? -40 : 0, ar);
         if (b.t === 5) {
