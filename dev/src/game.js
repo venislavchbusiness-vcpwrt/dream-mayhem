@@ -1644,6 +1644,8 @@ function follow(dt) {
     const a = m.in.aim;
     x = m.x + (a !== null ? Math.cos(a) * (sc ? 380 : C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
     y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
+    /* the long arena: nest and street both stay in the picture, not half a screen of sky */
+    if (V > 1) y = lerp(y, 630, 0.5);
   }
   const s = 1 - Math.exp(-dt * (m?.dead ? 3 : G.ready > 0 ? 8 : 3.9)),
     sy = 1 - Math.exp(-dt * (m?.dead ? 3 : 11));
