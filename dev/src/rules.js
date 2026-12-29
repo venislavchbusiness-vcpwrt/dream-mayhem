@@ -291,25 +291,29 @@ const MAPS = [
     fan: false,
     box: 40, // the cover on the middle platform is this high, the orbs float over it
     long: true, // archers and snipers keep further away here
+    far: [150, 350, 1.5], // arrows and sniper shots hit harder the further they fly: from 150 px on, over the next 350 px, up to 1.5 times on top
     mid: 575,
     half: [
       [0, -400, 70, 1500, 's'],
       [70, 695, 640, 405, 's'],
       [710, 815, 1120, 285, 's'],
       [90, 445, 270, 120, 'b'],
+      [540, 455, 170, 240, 's'],
       [1790, 601, 40, 104, 's'],
       [1805, 535, 25, 40, 's'],
       [1000, 775, 60, 40, 's'],
       [1440, 775, 60, 40, 's'],
       [400, 575, 110, 24, 'p'],
-      [560, 455, 190, 34, 's'],
-      [870, 455, 120, 24, 'p'],
-      [1130, 425, 220, 34, 's'],
-      [1580, 695, 100, 24, 'p'],
+      [840, 575, 100, 24, 'p'],
+      [870, 440, 130, 24, 'p'],
+      [1010, 695, 100, 24, 'p'],
+      [1130, 400, 220, 24, 'p'],
+      [1480, 560, 90, 24, 'p'],
+      [1590, 690, 90, 24, 'p'],
     ],
     pick: [
       [610, 455, 0],
-      [1240, 425, 1],
+      [1240, 400, 1],
       [1520, 815, 1],
     ],
     pool: [],
@@ -2451,7 +2455,9 @@ function stepB(dt) {
         }
       } else if (v) {
         const ar = b.t === 1 || b.t === 9;
-        hit(v, b.dmg, own, Math.sign(b.vx) * (ar ? 90 : b.t === 5 ? 3 : 4), ar ? -40 : 0, ar);
+        const F = ar && !v.sen && MAPS[MAP].far,
+          far = F ? 1 + F[2] * clamp((Math.hypot(x - b.ox, y - b.oy) - F[0]) / F[1], 0, 1) : 1;
+        hit(v, Math.round(b.dmg * far), own, Math.sign(b.vx) * (ar ? 90 : b.t === 5 ? 3 : 4), ar ? -40 : 0, ar);
         if (b.t === 5) {
           if (rnd() < 0.3) emit('singe', { x, y });
         } else emit(ar ? 'thunk' : 'ding', { x, y, a: Math.atan2(b.vy, b.vx), fl: 1 });

@@ -3,7 +3,7 @@
 #define TMAIN toxic_main
 #include "toxic.c"
 #undef main
-#define DECKS {400,575,110,0},{870,455,120,0},{1580,695,100,0}
+#define DECKS {400,575,110,0},{840,575,100,0},{870,440,130,0},{1010,695,100,0},{1480,560,90,0},{1590,690,90,0}
 enum{PAN=70,PAN2,WARM,GLASS,BRICK,TAR,WHITE,CLO1,CLO2,CLO3,PURP,CASE,CASED};
 static mat mt4(int m,v3 p,v3 n){mat a;float g=fbm(mul(p,.045f),5),f=fbm(mul(p,.3f),3),r=ss(.52f,.70f,fbm(V(p.x*.06f,p.y*.018f,p.z*.06f),4)),w=ss(.55f,.68f,fbm(add(mul(p,.09f),V(5,5,5)),4));
  switch(m){case PAN:a=M(0x8d8578,.92f,0);a.c=mul(a.c,.55f+.7f*g);a.c=mul(a.c,.85f+.3f*f);a.c=mixv(a.c,hexc(0x4a3a2c),.55f*r);a.c=mixv(a.c,hexc(0x6f6a60),.4f*w);return a;
@@ -31,9 +31,9 @@ static void dish(float x,float y,int s){y=-y;C(x,y,-32,x,y+26,-32,2,DIM);prim*q=
 static void chim(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2-2,-4,w/2-1,h/2-3,24,1,BRICK);B(x+w/2,y-3,-4,w/2+1,3,28,1,LIP);B(x+w/2,y-10,-4,w/2,3.4f,26,1,WHITE);for(int i=0;i<2;i++)B(x+w/2,y-24-i*9,20.6f,w*.28f,2.4f,1.4f,.5f,BLK);}
 /* the doors in the middle: a concrete wall with steel leaves standing open, the way through is under it */
 static void doors(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2,-4,w/2,h/2,26,2,PAN);B(x+w/2,y-h+7,-2,w/2+2,7,29,1.5f,HAZ);for(int i=0;i<3;i++)B(x+w/2,y-16-i*26,23,w/2-3,1.2f,1.4f,.4f,BLK);for(int s=-1;s<2;s+=2)for(int i=0;i<3;i++)S(x+w/2+s*(w/2-6),y-14-i*30,24,2.4f,RUST);}
-/* a nest: a thick concrete floor nobody shoots through, painted front, on dark posts */
-static void nest(float x,float y,float w,float h,int pt,float to){y=-y;B(x+w/2,y-h/2,-6,w/2,h/2,34,2.5f,PAN);B(x+w/2,y-2.8f,-4,w/2+1,2.8f,36,1,LIP);B(x+w/2,y-h/2-3,28.5f,w/2-1,h/2-6,2,1,pt);B(x+w/2,y-h+3,28.6f,w/2,2.6f,2.2f,.6f,HAZ);for(float q=x+12;q<x+w-6;q+=(w-24)/6-.01f)S(q,y-h/2-3,31,2.2f,STEEL);
- for(int i=0;i<2;i++){float q=i?x+w-26:x+26,a=y-h,b=-to;B(q,(a+b)/2,-38,6,(a-b)/2,5,1,DIM);B(q,b+4,-38,13,4,9,1,DIM);}C(x+26,y-h-6,-38,x+w-26,-to+20,-38,2.4f,DIM);C(x+w-26,y-h-6,-38,x+26,-to+20,-38,2.4f,DIM);for(int k=0;k<3;k++){float q=x+w*(.25f+.25f*k);B(q,y-h-2,6,13,2,6,.8f,LAMP);}
+/* a nest: an open steel floor high over the street, on dark posts, painted rail behind */
+static void nest(float x,float y,float w,float h,int pt,float to){deck2(x,y,w,1,0);y=-y;B(x+w/2,y-19,20,w/2-4,4.2f,2,1,pt);
+ for(int i=0;i<2;i++){float q=i?x+w-26:x+26,a=y-h,b=-to;B(q,(a+b)/2,-38,6,(a-b)/2,5,1,DIM);B(q,b+4,-38,13,4,9,1,DIM);}for(int k=0;k<2;k++){float t=y-h-6-k*((to+y-h-26)/2),u=t-(to+y-h-26)/2;C(x+26,t,-38,x+w-26,u,-38,2.4f,DIM);C(x+w-26,t,-38,x+26,u,-38,2.4f,DIM);C(x+26,u,-38,x+w-26,u,-38,2,DIM);}
  {float a=x+8,e=x+w-8;for(int i=0;i<=8;i++)B(a+(e-a)*i/8,y+11,-38,1.1f,11,1.1f,.4f,DIM);B((a+e)/2,y+22,-38,(e-a)/2,1.5f,1.6f,.5f,DIM);}}
 static void slabs(float x,float y,float w,float h){y=-y;B(x+w/2,y-h/2,-2,w/2,h/2,27,3,PAN2);B(x+w/2,y-2.6f,-2,w/2+1,2.6f,28,1,LIP);for(int i=0;i<2;i++)B(x+w*(.3f+.4f*i),y-h/2-2,25.6f,3,h/2-6,1.4f,.5f,BLK);B(x+w/2,y-h+5,25.6f,w/2,3,1.4f,.5f,HAZ);}
 int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));FILL=nrm(V(.7f,.2f,.7f));float ppu=atof(v[2]);int S_=atoi(v[3]);char n[99];pixhook=ph;sd=29;memset(PL,0,sizeof PL);
@@ -42,8 +42,8 @@ int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));F
   pan(XX(-10,80),-420,80,1600,1,pt);pan(XX(70,640),695,640,405,0,pt);pan(XX(710,1120),815,1120,285,1,pt);vessel(XX(90,270),445,270,120,pt);
   slabs(XX(1000,60),775,60,40);slabs(XX(1440,60),775,60,40);
   float d[][4]={DECKS};for(int j=0;j<(int)(sizeof d/sizeof*d);j++)deck2(XX(d[j][0],d[j][2]),d[j][1],d[j][2],0,0);
-  mast(XX(420,0),695,120);mast(XX(660,0),695,84);dish(XX(520,0),695,i?-1:1);{float a=372,e=700;rail(i?W-e:a,i?W-a:e,-695,-42,DIM);}
-  nest(XX(560,190),455,190,34,pt,695);nest(XX(1130,220),425,220,34,pt,815);
+  mast(XX(420,0),695,120);mast(XX(566,0),455,84);dish(XX(676,0),455,i?-1:1);{float a=372,e=536;rail(i?W-e:a,i?W-a:e,-695,-42,DIM);}
+  pan(XX(540,170),455,170,240,1,pt);nest(XX(1130,220),400,220,24,pt,815);
   /* on the low roof, dark and behind: vents, a lift room, washing on a line */{float x=XX(800,0);B(x,-775,-34,34,40,10,2,DIM);B(x,-733,-34,38,3,12,1,DIM);for(int j=0;j<4;j++)B(x,-752-j*10,-23,20,2.6f,1.4f,.4f,BLK);
    for(int q=0;q<2;q++){x=XX(q?1520:960,0);cyl(x,-770,-815,-34,9,DIM);cyl(x,-762,-772,-34,13,DIM);cyl(x+24,-784,-815,-34,6,DIM);cyl(x+24,-779,-786,-34,9,DIM);}
    float a=XX(1376,0),e=XX(1500,0);C(a,-815,-36,a,-752,-36,2,DIM);C(e,-815,-36,e,-752,-36,2,DIM);C(a,-754,-36,e,-754,-36,.6f,DIM);for(int j=0;j<4;j++)B(a+(e-a)*(.16f+.225f*j),-767-R1()*3,-36,10,12,1,.6f,j==1?CLO2:j==2?CLO3:PAN2);}

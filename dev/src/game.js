@@ -3003,8 +3003,8 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
-  ['One long line runs through the doors in the middle. Beside them you are safe.', () => MAP === 2],
-  ['Nobody can shoot you through the floor of a nest. Climb up from behind.', () => MAP === 2],
+  ['The further an arrow or a sniper shot flies here, the harder it hits.', () => MAP === 2],
+  ['Short guns do not reach the high nests from the street. Shooters, get up there.', () => MAP === 2],
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
