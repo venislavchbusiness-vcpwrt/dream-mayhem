@@ -3015,7 +3015,8 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
-  ['The further an arrow or a sniper shot flies here, the harder it hits.', () => MAP === 2],
+  ['Snipers and archers: hold to aim and you see further ahead.', (m) => MAP === 2 && ['bow', 'rifle'].includes(C(m).t)],
+  ['Someone shooting from far away? Run from cover to cover, he needs time between shots.', (m) => MAP === 2 && !['bow', 'rifle'].includes(C(m).t)],
   ['Short guns do not reach the high nests from the street. Shooters, get up there.', () => MAP === 2],
 ];
 /* who is fighting whom, with everybody's four picks */

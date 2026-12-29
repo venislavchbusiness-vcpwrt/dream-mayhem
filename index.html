@@ -929,10 +929,8 @@ const MAPS = [
     fan: false,
     box: 40, // the cover on the middle platform is this high, the orbs float over it
     long: true, // archers and snipers keep further away here
-    far: [150, 230, 1.5], // arrows and sniper shots hit harder the further they fly: from 150 px on, over the next 230 px, up to 1.5 times on top
     view: 1.4, // everybody sees this much further here, bots too
     reach: 900, // and the sniper's bullet flies this far (547 elsewhere)
-    fade: [120, 150, -0.5], // and minigun bullets get weaker, down to half
     mid: 575,
     half: [
       [0, -400, 70, 1500, 's'],
@@ -969,7 +967,8 @@ const R = [],
   DECK = [],
   SPOT = [],
   POOL = [],
-  EDGE = [];
+  EDGE = [],
+  COVER = []; // where one can stand next to something solid: x, y, surface
 /* HILL: the middle platform's number in SURF. HY: how high it is. PIT: is there a launch fan */
 let PER = null,
   MAP = -1,
@@ -984,7 +983,7 @@ function setMap(i) {
   if (i === MAP) return;
   MAP = i;
   const M = MAPS[i];
-  for (const l of [R, SOLID, PLAT, SURF, PICK, DECK, SPOT, POOL, EDGE]) l.length = 0;
+  for (const l of [R, SOLID, PLAT, SURF, PICK, DECK, SPOT, POOL, EDGE, COVER]) l.length = 0;
   HY = M.mid;
   PIT = M.fan;
   PER = null;
@@ -1013,6 +1012,13 @@ function setMap(i) {
   for (const r of PLAT) if (r.t < 2) DECK.push(r);
   for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
   EDGE.push(...edges());
+  SURF.forEach((s, i) => {
+    if (s.bad || s.mv) return;
+    for (const r of SOLID)
+      if (r !== s.r && r.y < s.y - 30 && r.y + r.h > s.y - 60)
+        for (const x of [r.x - 24, r.x + r.w + 24])
+          if (x > s.x1 + 16 && x < s.x2 - 16 && !SOLID.some((q) => q !== s.r && x > q.x - 14 && x < q.x + q.w + 14 && q.y < s.y - 4 && q.y + q.h > s.y - 70)) COVER.push([x, s.y, i]);
+  });
 }
 /* moves it and everybody who stands on it. Every phone does this by itself; the friend's phone follows the host's clock (LIFT.c, seconds of one round trip) */
 function lift(dt) {
@@ -2266,6 +2272,20 @@ const pile = (p, e) => {
   for (const o of G.P) if (o !== p && o.team === p.team && !o.dead && o.bot && o.ai.q === e) k++;
   return k >= 1;
 };
+/* the one who has him in his sights from further away than he can shoot himself */
+const sniped = (p, c) => {
+  let b = null,
+    bd = 1e9;
+  for (const e of G.P) {
+    if (e.team === p.team || e.dead || e.gh > 0) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d > c.range + 60 && d < Math.min(reach(CLS[e.cls]), 900) + 30 && d < bd && !blocked(e.x, cy(e), p.x, cy(p))) {
+      bd = d;
+      b = e;
+    }
+  }
+  return b;
+};
 /* bots lead and drop perfectly, people do not: bot archers and snipers get a shakier hand instead of weaker weapons */
 const BE = { gun: 0.9, bow: 0.65, flame: 1.5, shot: 1.9, smg: 0.55, rifle: 0.45 },
   BP = { gun: 0, bow: 0, flame: 0.42, shot: 0.85, smg: 0, rifle: 0 };
@@ -2293,7 +2313,7 @@ function bot(p, dt) {
   a.t -= dt;
   a.jt -= dt;
   a.wob += dt;
-  a.br = Math.max(0, (a.br || 0) - dt);
+  a.br = Math.max(0, (a.br || 0) - dt * (a.los && a.dist < c.range && a.dist < 260 ? 2 : 1));
   if (a.q && a.q.dead && !a.q.sen) a.br = Math.max(a.br, rnd(1.3, 2.6));
   if (p.was || n.fire) {
     a.fa = (a.fa || 0) + dt;
@@ -2320,7 +2340,9 @@ function bot(p, dt) {
         (pile(p, e) ? 420 : 0) +
         (e.inv > 0 ? 500 : 0) +
         (blocked(p.x, cy(p), e.x, cy(e)) ? 260 : 0) -
-        (p.by === e ? 120 : 0);
+        (p.by === e ? 120 : 0) -
+        (a.q === e ? 90 : 0) -
+        160 * (1 - e.hp / e.max);
       if (d < bs) {
         bs = d;
         q = e;
@@ -2430,6 +2452,35 @@ function bot(p, dt) {
           }
         }
       }
+      /* somebody with a longer gun has him in sight and he cannot answer: run for the next cover on the way there, wait a moment, go on */
+      if (gs < 0 && !far && G.t > (a.cw || 0) && !(G.mode === 'koth' && inHill(p))) {
+        const e = sniped(p, c);
+        if (e) {
+          if (!a.cs || a.cs.e !== e || G.t > a.cs.t) {
+            let bd = 1e9,
+              b = null;
+            for (const [x, y, i] of COVER) {
+              const d = Math.hypot(x - p.x, (y - p.y) * 1.4),
+                go = Math.hypot(e.x - p.x, e.y - p.y) - Math.hypot(e.x - x, e.y - y);
+              if (d > 30 && d < 520 && go > 40 && d - go * 0.8 < bd && blocked(e.x, cy(e), x, y - c.h * 0.55)) {
+                bd = d - go * 0.8;
+                b = { x, i, e, t: G.t + 3.2 };
+              }
+            }
+            a.cs = b;
+          }
+          if (a.cs) {
+            gs = a.cs.i;
+            gx = a.cs.x;
+            a.heal = true;
+          }
+        } else if (a.cs && Math.abs(p.x - a.cs.x) < 30) {
+          /* behind it: catch your breath, then the next stretch */
+          a.cw = G.t + rnd(0.9, 1.8);
+          a.br = Math.max(a.br, rnd(0.25, 0.7));
+          a.cs = null;
+        }
+      }
       /* the long arena: somebody gets close, so he falls back to the next spot with a clear line, never past the enemy */
       if (gs < 0 && far && a.los && !q.sen && a.dist < 330 && !(G.mode === 'koth' && inHill(p))) {
         let bd = 1e9;
@@ -2523,6 +2574,40 @@ function bot(p, dt) {
         }
       }
     }
+    /* he has been trying to get there for a while and it does not work: forget that place for some seconds and do something else */
+    if (gs < 0 || cur < 0 || cur === gs) a.want = null;
+    else if (!a.want || a.want.gs !== gs) a.want = { gs, t: G.t, d: 1e9 };
+    if (a.want) {
+      const r = route(cur, gs),
+        d = r ? r.length : 99;
+      if (d < a.want.d) {
+        a.want.d = d;
+        a.want.t = G.t;
+      }
+      if (G.t - a.want.t > 4.5) {
+        a.no = { gs, t: G.t + 7 };
+        a.want = null;
+      }
+    }
+    if (a.no && G.t < a.no.t && gs >= 0 && gs === a.no.gs) {
+      gs = -1;
+      gx = null;
+      a.heal = false;
+      a.path = [];
+      /* the other way to the enemy: over the neighbour that is nearest to him */
+      if (q && cur >= 0 && !a.los) {
+        let bd = 1e9;
+        for (const [j] of EDGE[cur]) {
+          const s = SURF[j],
+            d = Math.hypot((s.x1 + s.x2) / 2 - q.x, s.y - q.y);
+          if (j !== a.no.gs && !s.bad && !s.mv && d < bd) {
+            bd = d;
+            gs = j;
+          }
+        }
+        if (gs >= 0) gx = clamp(q.x, SURF[gs].x1 + 26, SURF[gs].x2 - 26);
+      }
+    }
     a.gx = gx;
     /* in the air nobody changes his mind (the plant stays as it was) */
     if (!(MAP && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
@@ -2608,7 +2693,8 @@ function bot(p, dt) {
           sx = L ? nx.x1 - 22 : nx.x2 + 22;
         n.mx = Math.abs(sx - p.x) > 8 ? Math.sign(sx - p.x) : 0;
       } else n.mx = Math.abs(tx - p.x) > 8 ? Math.sign(tx - p.x) : 0;
-      if (p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
+      const lands = p.y < nx.y + 1 && p.x > nx.x1 + 4 && p.x < nx.x2 - 4;
+      if (!lands && p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
         n.jump = true;
         a.jt = 0.25;
       }
@@ -2632,10 +2718,24 @@ function bot(p, dt) {
           : Math.sign(d);
       if (rnd() < dt * (0.12 + p.sk * 0.4)) n.jump = true;
     }
-    if ((p.x < S.x1 + 26 && n.mx < 0) || (p.x > S.x2 - 26 && n.mx > 0)) {
-      n.mx = -n.mx;
-      a.str = n.mx;
+    if (!a.heal && a.los) {
+      if (G.t < (a.mt || 0)) n.mx = a.md;
+      else if (n.mx !== a.md) {
+        a.md = n.mx;
+        a.mt = G.t + rnd(0.3, 0.65);
+      }
     }
+    if ((p.x < S.x1 + 26 && n.mx < 0) || (p.x > S.x2 - 26 && n.mx > 0)) {
+      if (!a.heal && a.los && S.x2 - S.x1 < 260) n.mx = 0;
+      else n.mx = -n.mx;
+      a.str = n.mx || -a.str;
+      a.md = n.mx;
+      a.mt = G.t + rnd(0.35, 0.8);
+    }
+  } else if (S && !p.g && !nx && a.md) {
+    /* a jump goes somewhere, as long as there is ground under it */
+    const x = p.x + a.md * 90;
+    if (x > S.x1 + 20 && x < S.x2 - 20) n.mx = a.md;
   }
   /* nobody gives up in plain sight: hurt, seen and doing nothing for a moment, he moves and shoots back. Quicker on Hard */
   if (q && !q.sen && a.los && a.dist < 460 && p.hp < p.max * 0.45 && !n.mx && !nx && p.g && !p.was) {
@@ -2694,10 +2794,29 @@ function bot(p, dt) {
     if (e > 60) {
       n.mx = d;
       if (p.st >= DCOST[kit(p, 0)] && e > 190 && rnd() < dt * (1 + p.sk * 3)) n.dash = d;
-    } else if (rnd() < dt * 3) n.jump = true;
+    } else if (rnd() < dt * 3) {
+      /* cornered: off the platform and away, if there is good ground below, otherwise a jump over him */
+      const u = under({ x: p.x + d * 130, y: p.y + 4, g: false });
+      n.jump = true;
+      n.mx = a.hop = u >= 0 && !SURF[u].bad && p.x + d * 130 > 100 && p.x + d * 130 < W - 100 ? d : -d;
+      a.jt = 0.3;
+      if (n.mx !== d && !(POOL.length === 0)) n.mx = a.hop = 0;
+    }
+  }
+  /* a sniper or archer has a full shot ready and looks at him: jump. The better he is, the more often he sees it coming */
+  if (p.g && !n.jump && a.jt <= 0) {
+    const e = G.P.find((o) => o.team !== p.team && !o.dead && o.ch > 0.85 && C(o).t !== 'shot' && Math.hypot(o.x - p.x, o.y - p.y) < 900 && Math.abs(angd(Math.atan2(cy(p) - cy(o), p.x - o.x), o.ang)) < 0.12);
+    if (!e) a.dg = null;
+    else if (a.dg !== e) {
+      a.dg = e;
+      if (rnd() < 0.15 + 0.5 * p.sk && !blocked(e.x, cy(e), p.x, cy(p))) {
+        n.jump = true;
+        a.jt = 0.3;
+      }
+    }
   }
   /* something as high as a jump stands in the way on the same ground: hop over it */
-  if (p.g) a.hop = 0;
+  if (p.g && !n.jump) a.hop = 0;
   else if (a.hop && !n.mx) n.mx = a.hop; // and keep going forward until he has landed
   if (MAP && p.g && n.mx && S && !n.jump && a.jt <= 0) {
     const x = p.x + n.mx * (c.w + 16);
@@ -3099,9 +3218,7 @@ function stepB(dt) {
         }
       } else if (v) {
         const ar = b.t === 1 || b.t === 9;
-        const F = !v.sen && (ar ? MAPS[MAP].far : !b.t && CLS[own.cls].t === 'gun' && MAPS[MAP].fade),
-          far = F ? 1 + F[2] * clamp((Math.hypot(x - b.ox, y - b.oy) - F[0]) / F[1], 0, 1) : 1;
-        hit(v, Math.round(b.dmg * far), own, Math.sign(b.vx) * (ar ? 90 : b.t === 5 ? 3 : 4), ar ? -40 : 0, ar);
+        hit(v, b.dmg, own, Math.sign(b.vx) * (ar ? 90 : b.t === 5 ? 3 : 4), ar ? -40 : 0, ar);
         if (b.t === 5) {
           if (rnd() < 0.3) emit('singe', { x, y });
         } else emit(ar ? 'thunk' : 'ding', { x, y, a: Math.atan2(b.vy, b.vx), fl: 1 });
@@ -7385,7 +7502,8 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
-  ['The further an arrow or a sniper shot flies here, the harder it hits.', () => MAP === 2],
+  ['Snipers and archers: hold to aim and you see further ahead.', (m) => MAP === 2 && ['bow', 'rifle'].includes(C(m).t)],
+  ['Someone shooting from far away? Run from cover to cover, he needs time between shots.', (m) => MAP === 2 && !['bow', 'rifle'].includes(C(m).t)],
   ['Short guns do not reach the high nests from the street. Shooters, get up there.', () => MAP === 2],
 ];
 /* who is fighting whom, with everybody's four picks */
