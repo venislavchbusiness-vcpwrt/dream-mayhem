@@ -921,6 +921,45 @@ const MAPS = [
     /* the moving platform, low over the toxic in the middle: from x0 to x1 (its left edge), t seconds each way, orbs on it */
     lift: { x0: 1655, x1: 1885, y: 725, w: 120, t: 5 },
   },
+  {
+    /* the long shooters' arena, thought out like Dust 2: the street is one long line through the doors in the middle, a wall with an opening
+       at the bottom. Beside the opening you are safe, in it you are not. Over it the roofs look at each other. No tricks here, only lines and cover */
+    id: 'panelki',
+    name: 'Panelki',
+    fan: false,
+    box: 40, // the cover on the middle platform is this high, the orbs float over it
+    long: true, // archers and snipers keep further away here
+    view: 1.2, // the camera is this much further out. More than that and a jump looks like on the moon: same time, less screen
+    ahead: 200, // so it looks further ahead instead (74 elsewhere)
+    sight: 1.4, // how much further the bots see
+    reach: 900, // and the sniper's bullet flies this far (547 elsewhere)
+    mid: 575,
+    half: [
+      [0, -400, 70, 1500, 's'],
+      [70, 695, 640, 405, 's'],
+      [710, 815, 1120, 285, 's'],
+      [90, 445, 270, 120, 'b'],
+      [540, 455, 170, 240, 's'],
+      [1790, 601, 40, 104, 's'],
+      [1805, 535, 25, 40, 's'],
+      [860, 765, 60, 50, 's'],
+      [1170, 700, 140, 18, 's'],
+      [1440, 765, 60, 50, 's'],
+      [400, 575, 110, 24, 'p'],
+      [840, 575, 100, 24, 'p'],
+      [870, 440, 130, 24, 'p'],
+      [1010, 695, 100, 24, 's'],
+      [1130, 400, 220, 24, 'p'],
+      [1480, 560, 90, 24, 'p'],
+      [1590, 690, 90, 24, 's'],
+    ],
+    pick: [
+      [610, 455, 0],
+      [1240, 400, 1],
+      [1520, 815, 1],
+    ],
+    pool: [],
+  },
 ];
 const R = [],
   SOLID = [],
@@ -930,7 +969,8 @@ const R = [],
   DECK = [],
   SPOT = [],
   POOL = [],
-  EDGE = [];
+  EDGE = [],
+  COVER = []; // where one can stand next to something solid: x, y, surface
 /* HILL: the middle platform's number in SURF. HY: how high it is. PIT: is there a launch fan */
 let PER = null,
   MAP = -1,
@@ -945,7 +985,7 @@ function setMap(i) {
   if (i === MAP) return;
   MAP = i;
   const M = MAPS[i];
-  for (const l of [R, SOLID, PLAT, SURF, PICK, DECK, SPOT, POOL, EDGE]) l.length = 0;
+  for (const l of [R, SOLID, PLAT, SURF, PICK, DECK, SPOT, POOL, EDGE, COVER]) l.length = 0;
   HY = M.mid;
   PIT = M.fan;
   PER = null;
@@ -956,8 +996,15 @@ function setMap(i) {
   R.push({ x: CX - 114, y: HY, w: 228, h: 26, k: 'p', t: 2 });
   for (const r of R) (r.k === 'p' ? PLAT : SOLID).push(r);
   for (const r of R) if (r.y > 0) SURF.push({ x1: r.x, x2: r.x + r.w, y: r.y, s: r.k !== 'p', r });
+  /* a building that stands on the end of a roof: the roof ends where the building starts, or bots try to walk through it */
+  for (const q of SURF)
+    for (const r of SOLID)
+      if (r !== q.r && r.y < q.y - 100 && Math.abs(r.y + r.h - q.y) < 3 && r.x < q.x2 && r.x + r.w > q.x1) {
+        if (r.x > q.x1 + 60 && r.x + r.w >= q.x2 - 2) q.x2 = r.x;
+        else if (r.x + r.w < q.x2 - 60 && r.x <= q.x1 + 2) q.x1 = r.x + r.w;
+      }
   HILL = SURF.findIndex((q) => q.r.t === 2);
-  for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY, 2]]))
+  for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY - (M.box || 0), 2]]))
     PICK.push({ x, y: y - (k ? 30 : 24), k, t: 0 });
   LIFT = null;
   if (M.lift) {
@@ -974,6 +1021,13 @@ function setMap(i) {
   for (const r of PLAT) if (r.t < 2) DECK.push(r);
   for (const r of DECK) for (const x of [r.x + 25, r.x + r.w - 25]) SPOT.push({ x, y: r.y + 14, r, s: null });
   EDGE.push(...edges());
+  SURF.forEach((s, i) => {
+    if (s.bad || s.mv) return;
+    for (const r of SOLID)
+      if (r !== s.r && r.y < s.y - 30 && r.y + r.h > s.y - 60)
+        for (const x of [r.x - 24, r.x + r.w + 24])
+          if (x > s.x1 + 16 && x < s.x2 - 16 && !SOLID.some((q) => q !== s.r && x > q.x - 14 && x < q.x + q.w + 14 && q.y < s.y - 4 && q.y + q.h > s.y - 70)) COVER.push([x, s.y, i]);
+  });
 }
 /* moves it and everybody who stands on it. Every phone does this by itself; the friend's phone follows the host's clock (LIFT.c, seconds of one round trip) */
 function lift(dt) {
@@ -2118,11 +2172,13 @@ const PH = {
   11: { l: 0.52 },
   12: { g: 513, l: 15 },
 };
+/* how far a weapon reaches in this arena */
+const reach = (c) => (c.t === 'rifle' && MAPS[MAP].reach) || c.range;
 function shoot(b) {
   const q = PH[b.t];
   if (q) {
     b.g = q.g || 0;
-    b.life = q.l;
+    b.life = b.t === 9 ? reach({ t: 'rifle', range: 547 }) / 1026 : q.l;
     const v = Math.hypot(b.vx, b.vy) || 1;
     b.dr = q.dr || 0;
     b.dx = b.vx / v;
@@ -2225,6 +2281,20 @@ const pile = (p, e) => {
   for (const o of G.P) if (o !== p && o.team === p.team && !o.dead && o.bot && o.ai.q === e) k++;
   return k >= 1;
 };
+/* the one who has him in his sights from further away than he can shoot himself */
+const sniped = (p, c) => {
+  let b = null,
+    bd = 1e9;
+  for (const e of G.P) {
+    if (e.team === p.team || e.dead || e.gh > 0) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d > c.range + 60 && d < Math.min(reach(CLS[e.cls]), 900) + 30 && d < bd && !blocked(e.x, cy(e), p.x, cy(p))) {
+      bd = d;
+      b = e;
+    }
+  }
+  return b;
+};
 /* bots lead and drop perfectly, people do not: bot archers and snipers get a shakier hand instead of weaker weapons */
 const BE = { gun: 0.9, bow: 0.65, flame: 1.5, shot: 1.9, smg: 0.55, rifle: 0.45 },
   BP = { gun: 0, bow: 0, flame: 0.42, shot: 0.85, smg: 0, rifle: 0 };
@@ -2252,7 +2322,7 @@ function bot(p, dt) {
   a.t -= dt;
   a.jt -= dt;
   a.wob += dt;
-  a.br = Math.max(0, (a.br || 0) - dt);
+  a.br = Math.max(0, (a.br || 0) - dt * (a.los && a.dist < c.range && a.dist < 260 ? 2 : 1));
   if (a.q && a.q.dead && !a.q.sen) a.br = Math.max(a.br, rnd(1.3, 2.6));
   if (p.was || n.fire) {
     a.fa = (a.fa || 0) + dt;
@@ -2279,7 +2349,9 @@ function bot(p, dt) {
         (pile(p, e) ? 420 : 0) +
         (e.inv > 0 ? 500 : 0) +
         (blocked(p.x, cy(p), e.x, cy(e)) ? 260 : 0) -
-        (p.by === e ? 120 : 0);
+        (p.by === e ? 120 : 0) -
+        (a.q === e ? 90 : 0) -
+        160 * (1 - e.hp / e.max);
       if (d < bs) {
         bs = d;
         q = e;
@@ -2297,12 +2369,13 @@ function bot(p, dt) {
     a.q = q;
     a.los =
       q &&
-      Math.abs(q.x - p.x) < SEEX &&
-      Math.abs(q.y - p.y) < SEEY &&
+      Math.abs(q.x - p.x) < SEEX * (MAPS[MAP].sight || 1) &&
+      Math.abs(q.y - p.y) < SEEY * (MAPS[MAP].sight || 1) &&
       !(q.gh > 0 && Math.hypot(q.x - p.x, q.y - p.y) > 110) &&
       !blocked(p.x, cy(p), q.x, q.sen ? q.y - 18 : cy(q), q.sen ? q.spot.r : null);
     a.dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 1e9;
-    const want = c.want;
+    const far = MAPS[MAP].long && c.want > 300,
+      want = far ? 600 : c.want;
     let gx = null,
       gs = -1;
     a.heal = false;
@@ -2388,13 +2461,58 @@ function bot(p, dt) {
           }
         }
       }
+      /* somebody with a longer gun has him in sight and he cannot answer: run for the next cover on the way there, wait a moment, go on */
+      if (gs < 0 && !far && G.t > (a.cw || 0) && !(G.mode === 'koth' && inHill(p))) {
+        const e = sniped(p, c);
+        if (e) {
+          if (!a.cs || a.cs.e !== e || G.t > a.cs.t) {
+            let bd = 1e9,
+              b = null;
+            for (const [x, y, i] of COVER) {
+              const d = Math.hypot(x - p.x, (y - p.y) * 1.4),
+                go = Math.hypot(e.x - p.x, e.y - p.y) - Math.hypot(e.x - x, e.y - y);
+              if (d > 30 && d < 520 && go > 40 && d - go * 0.8 < bd && blocked(e.x, cy(e), x, y - c.h * 0.55)) {
+                bd = d - go * 0.8;
+                b = { x, i, e, t: G.t + 3.2 };
+              }
+            }
+            a.cs = b;
+          }
+          if (a.cs) {
+            gs = a.cs.i;
+            gx = a.cs.x;
+            a.heal = true;
+          }
+        } else if (a.cs && Math.abs(p.x - a.cs.x) < 30) {
+          /* behind it: catch your breath, then the next stretch */
+          a.cw = G.t + rnd(0.9, 1.8);
+          a.br = Math.max(a.br, rnd(0.25, 0.7));
+          a.cs = null;
+        }
+      }
+      /* the long arena: somebody gets close, so he falls back to the next spot with a clear line, never past the enemy */
+      if (gs < 0 && far && a.los && !q.sen && a.dist < 330 && !(G.mode === 'koth' && inHill(p))) {
+        let bd = 1e9;
+        SURF.forEach((s, i) => {
+          for (const x of stand(s, 26)) {
+            const e = Math.hypot(x - q.x, s.y - q.y),
+              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4) + ((x - p.x) * (q.x - p.x) > 0 ? 500 : 0) - Math.min(e, 520) * 0.7 + (see(x, s.y) ? 0 : 120) + (s.y > 600 ? 350 : 0);
+            if (e > a.dist + 90 && e > 300 && d < bd) {
+              bd = d;
+              gx = x;
+              gs = i;
+            }
+          }
+        });
+        if (gs >= 0) a.heal = true;
+      }
       if (gs < 0 && G.mode === 'tdm' && !a.los && c.want > 300 && !q.sen) {
         let bd = 1e9;
         SURF.forEach((s, i) => {
           for (const x of stand(s, 26)) {
             const e = Math.hypot(x - q.x, s.y - q.y),
-              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4);
-            if (e > 200 && e < 500 && d < bd && see(x, s.y)) {
+              d = Math.hypot(x - p.x, (s.y - p.y) * 1.4) + (far && s.y > 600 ? 450 : 0);
+            if (e > (far ? 330 : 200) && e < (far ? 720 : 500) && d < bd && see(x, s.y)) {
               bd = d;
               gx = x;
               gs = i;
@@ -2465,9 +2583,59 @@ function bot(p, dt) {
         }
       }
     }
+    /* he has been trying to get there for a while and it does not work: forget that place for some seconds and do something else */
+    if (gs < 0 || cur < 0 || cur === gs) a.want = null;
+    else if (!a.want || a.want.gs !== gs) a.want = { gs, t: G.t, d: 1e9 };
+    if (a.want) {
+      const r = route(cur, gs),
+        d = r ? r.length : 99;
+      if (d < a.want.d) {
+        a.want.d = d;
+        a.want.t = G.t;
+      }
+      if (G.t - a.want.t > 4.5) {
+        a.no = { gs, t: G.t + 7 };
+        a.want = null;
+      }
+    }
+    if (a.no && G.t < a.no.t && gs >= 0 && gs === a.no.gs) {
+      gs = -1;
+      gx = null;
+      a.heal = false;
+      a.path = [];
+      /* the other way to the enemy: over the neighbour that is nearest to him */
+      if (q && cur >= 0 && !a.los) {
+        let bd = 1e9;
+        for (const [j] of EDGE[cur]) {
+          const s = SURF[j],
+            d = Math.hypot((s.x1 + s.x2) / 2 - q.x, s.y - q.y);
+          if (j !== a.no.gs && !s.bad && !s.mv && d < bd) {
+            bd = d;
+            gs = j;
+          }
+        }
+        if (gs >= 0) gx = clamp(q.x, SURF[gs].x1 + 26, SURF[gs].x2 - 26);
+      }
+    }
+    /* he wants to go somewhere but has hardly moved for a while: whatever stands in the way, take another way for a moment */
+    if (!a.sp0 || Math.abs(p.x - a.sp0.x) > 60 || Math.abs(p.y - a.sp0.y) > 160 || n.fire || p.was || p.hurt < 1 || a.br > 0 || a.hide === 1 || (!a.path.length && !a.going)) a.sp0 = { x: p.x, y: p.y, t: G.t };
+    else if (G.t - a.sp0.t > 2.2 && cur >= 0) {
+      const o = EDGE[cur].filter(([j]) => !SURF[j].bad && !SURF[j].mv && j !== a.path[0]);
+      a.sp0 = null;
+      if (o.length) a.det = { gs: o[(rnd() * o.length) | 0][0], t: G.t + 2.5 };
+    }
+    if (a.det) {
+      if (G.t > a.det.t || cur === a.det.gs || (a.los && a.dist < c.range * 0.8)) a.det = null;
+      else {
+        gs = a.det.gs;
+        gx = (SURF[gs].x1 + SURF[gs].x2) / 2;
+        a.heal = true;
+      }
+    }
+    a.going = gs >= 0 && gx !== null && Math.abs(gx - p.x) > 40;
     a.gx = gx;
-    /* with toxic below nobody changes his mind in the air */
-    if (!(POOL.length && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
+    /* in the air nobody changes his mind (the plant stays as it was) */
+    if (!(MAP && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {
       a.goal = gs;
       a.path = gs >= 0 && cur >= 0 ? route(cur, gs) || [] : [];
       a.last = cur;
@@ -2550,7 +2718,10 @@ function bot(p, dt) {
           sx = L ? nx.x1 - 22 : nx.x2 + 22;
         n.mx = Math.abs(sx - p.x) > 8 ? Math.sign(sx - p.x) : 0;
       } else n.mx = Math.abs(tx - p.x) > 8 ? Math.sign(tx - p.x) : 0;
-      if (p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
+      const lands = p.y < nx.y + 1 && p.x > nx.x1 + 4 && p.x < nx.x2 - 4;
+      /* and no second jump when the place is still too far away for it: he comes down and runs on */
+      const near = Math.max(0, nx.x1 - p.x, p.x - nx.x2) < 230 || deep || !S;
+      if (!lands && near && p.vy > -60 && p.y > nx.y - (deep ? 60 : 14) && p.air > 0 && a.jt <= 0.05) {
         n.jump = true;
         a.jt = 0.25;
       }
@@ -2559,7 +2730,7 @@ function bot(p, dt) {
     a.stuck = 0;
     if (a.heal && a.gx !== null) n.mx = Math.abs(a.gx - p.x) > 8 ? Math.sign(a.gx - p.x) : 0;
     else if (q) {
-      const want = c.want * 0.92,
+      const want = (MAPS[MAP].long && c.want > 300 ? 600 : c.want) * 0.92,
         d = (a.los ? q.x : (a.ex ?? q.x)) - p.x;
       if (!a.los && Math.abs(d) < 26) {
         n.mx = 0;
@@ -2574,10 +2745,24 @@ function bot(p, dt) {
           : Math.sign(d);
       if (rnd() < dt * (0.12 + p.sk * 0.4)) n.jump = true;
     }
-    if ((p.x < S.x1 + 26 && n.mx < 0) || (p.x > S.x2 - 26 && n.mx > 0)) {
-      n.mx = -n.mx;
-      a.str = n.mx;
+    if (!a.heal && a.los) {
+      if (G.t < (a.mt || 0)) n.mx = a.md;
+      else if (n.mx !== a.md) {
+        a.md = n.mx;
+        a.mt = G.t + rnd(0.3, 0.65);
+      }
     }
+    if ((p.x < S.x1 + 26 && n.mx < 0) || (p.x > S.x2 - 26 && n.mx > 0)) {
+      if (!a.heal && a.los && S.x2 - S.x1 < 260) n.mx = 0;
+      else n.mx = -n.mx;
+      a.str = n.mx || -a.str;
+      a.md = n.mx;
+      a.mt = G.t + rnd(0.35, 0.8);
+    }
+  } else if (S && !p.g && !nx && a.md) {
+    /* a jump goes somewhere, as long as there is ground under it */
+    const x = p.x + a.md * 90;
+    if (x > S.x1 + 20 && x < S.x2 - 20) n.mx = a.md;
   }
   /* nobody gives up in plain sight: hurt, seen and doing nothing for a moment, he moves and shoots back. Quicker on Hard */
   if (q && !q.sen && a.los && a.dist < 460 && p.hp < p.max * 0.45 && !n.mx && !nx && p.g && !p.was) {
@@ -2630,19 +2815,41 @@ function bot(p, dt) {
     const e = S ? (d > 0 ? S.x2 - p.x : p.x - S.x1) : 0;
     if (e > 190) n.dash = d;
   }
-  if (c.want > 300 && q && !q.sen && a.los && a.dist < 170 && p.g && S && !a.heal) {
+  if (c.want > 300 && q && !q.sen && a.los && a.dist < (MAPS[MAP].long ? 260 : 170) && p.g && S && !a.heal) {
     const d = Math.sign(p.x - q.x) || 1,
       e = d > 0 ? S.x2 - p.x : p.x - S.x1;
     if (e > 60) {
       n.mx = d;
       if (p.st >= DCOST[kit(p, 0)] && e > 190 && rnd() < dt * (1 + p.sk * 3)) n.dash = d;
-    } else if (rnd() < dt * 3) n.jump = true;
+    } else if (rnd() < dt * 3) {
+      /* cornered: off the platform and away, if there is good ground below, otherwise a jump over him */
+      const u = under({ x: p.x + d * 130, y: p.y + 4, g: false });
+      n.jump = true;
+      n.mx = a.hop = u >= 0 && !SURF[u].bad && p.x + d * 130 > 100 && p.x + d * 130 < W - 100 ? d : -d;
+      a.jt = 0.3;
+      if (n.mx !== d && !(POOL.length === 0)) n.mx = a.hop = 0;
+    }
+  }
+  /* a sniper or archer has a full shot ready and looks at him: jump. The better he is, the more often he sees it coming */
+  if (p.g && !n.jump && a.jt <= 0) {
+    const e = G.P.find((o) => o.team !== p.team && !o.dead && o.ch > 0.85 && C(o).t !== 'shot' && Math.hypot(o.x - p.x, o.y - p.y) < 900 && Math.abs(angd(Math.atan2(cy(p) - cy(o), p.x - o.x), o.ang)) < 0.12);
+    if (!e) a.dg = null;
+    else if (a.dg !== e) {
+      a.dg = e;
+      if (rnd() < 0.15 + 0.5 * p.sk && !blocked(e.x, cy(e), p.x, cy(p))) {
+        n.jump = true;
+        a.jt = 0.3;
+      }
+    }
   }
   /* something as high as a jump stands in the way on the same ground: hop over it */
-  if (POOL.length && p.g && n.mx && S && !n.jump && a.jt <= 0) {
+  if (p.g && !n.jump) a.hop = 0;
+  else if (a.hop && !n.mx) n.mx = a.hop; // and keep going forward until he has landed
+  if (MAP && p.g && n.mx && S && !n.jump && a.jt <= 0) {
     const x = p.x + n.mx * (c.w + 16);
     if (SOLID.some((r) => r !== S.r && x > r.x && x < r.x + r.w && r.y < p.y - 4 && r.y > p.y - 140 && r.y + r.h > p.y - 60)) {
       n.jump = true;
+      a.hop = n.mx;
       a.jt = 0.3;
     }
   }
@@ -2662,7 +2869,7 @@ function bot(p, dt) {
     RE = reactE(p),
     AE = aimE(p);
   if (
-    (q && a.los && a.see > RE && a.dist < c.range + (c.auto ? 40 : c.t === 'shot' ? 10 : 0) && !q.inv) ||
+    (q && a.los && a.see > RE && a.dist < reach(c) + (c.auto ? 40 : c.t === 'shot' ? 10 : 0) && !q.inv) ||
     (!c.auto && p.was && q)
   ) {
     const v = B ? arrowV(1) : c.spd,
@@ -4417,21 +4624,24 @@ const TUBE = [
     [0.7125, 0.71, 0.38, 0.026],
     [0.896, 0.73, 0.33, 0.034],
   ],
-  TILES = ['a', 'b'],
+  TILES = ['a', 'b', 'c'],
+  /* what else an arena needs besides its ten ground pictures */
+  MORE = [[], ['lab0.jpg', 'lab1.webp', 'lift.webp'], ['dusk.jpg', 'city.webp']],
   ready = (m) => Array.from({ length: 10 }, (_, i) => IMG[TILES[m] + i]).every(Boolean);
-let fetching = false;
-async function loadB() {
-  if (fetching || ready(1)) return;
-  fetching = true;
+const fetching = [];
+async function loadB(m) {
+  if (!m || fetching[m] || ready(m)) return;
+  fetching[m] = true;
   await Promise.all(
-    ['lab0', 'lab1', 'lift', ...Array.from({ length: 10 }, (_, i) => 'b' + i)].map(async (k) => {
+    [...MORE[m], ...Array.from({ length: 10 }, (_, i) => TILES[m] + i + '.webp')].map(async (f) => {
+      const k = f.split('.')[0];
       if (IMG[k]) return;
       try {
         const q = new Image();
         await new Promise((ok, no) => {
           q.onload = ok;
           q.onerror = no;
-          q.src = 'img/' + k + (k === 'lab0' ? '.jpg' : '.webp');
+          q.src = 'img/' + f;
         });
         let g = q;
         if (self.createImageBitmap)
@@ -4443,8 +4653,8 @@ async function loadB() {
       } catch (e) {}
     }),
   );
-  fetching = false;
-  if (G.state === 'demo' && AR === 1 && MAP !== 1 && ready(1)) demo();
+  fetching[m] = false;
+  if (G.state === 'demo' && AR === m && MAP !== m && ready(m)) demo();
 }
 /* no pictures yet: plain steel, so nobody has to wait */
 function plain(c) {
@@ -5042,7 +5252,7 @@ function music(n, force) {
   s.start(0, 0.1);
   cur = { n, s, g };
 }
-const vol = (x) => (x === undefined ? 1 : clamp(1.2 - Math.abs(x - cam.x) / 850, 0, 1));
+const vol = (x) => (x === undefined ? 1 : clamp(1.2 - Math.abs(x - cam.x) / (850 * (MAPS[MAP]?.view || 1)), 0, 1));
 function snd(k, v = 1, x, rate = 1, gap = 0) {
   if (!AC || !sndOn || !BUF.fx || AC.state !== 'running') return;
   v *= vol(x);
@@ -5910,18 +6120,23 @@ function mending(dt) {
     }
   }
 }
+/* the long arena: the camera looks ahead to the side he faces and does not move because he aims. It turns only when he really has turned, not for every glance back */
+let camD = 1,
+  camT = 0,
+  camL = 0;
 function follow(dt) {
   mending(dt);
-  const m = G.me;
+  const m = G.me,
+    V = MAPS[MAP].view || 1;
   {
     const q =
       G.state === 'demo' || !m
         ? 1.22
         : G.ready > 0
-          ? 1 + 0.92 * Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4)
-          : m.dead
+          ? lerp(V, 1.92, Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4))
+          : m.dead && V === 1
             ? 1.12
-            : 1;
+            : V;
     ZM = G.ready > 0 && G.state === 'play' ? q : lerp(ZM, q, 1 - Math.exp(-dt * 4));
     if (Math.abs(ZM - q) < 0.002) ZM = q;
     VW = BW * ZM;
@@ -5940,9 +6155,21 @@ function follow(dt) {
     x = home ? (m.team ? W - 420 : 420) : k ? k.x : m.x;
     y = home ? 440 : k ? k.y - 70 : Math.min(m.y, 760);
   } else {
-    const a = m.in.aim;
-    x = m.x + (a !== null ? Math.cos(a) * (C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
-    y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
+    const a = m.in.aim,
+      L = MAPS[MAP].ahead;
+    if (L) {
+      const d = a !== null ? (Math.cos(a) < 0 ? -1 : 1) : m.face;
+      if (G.ready > 0) camL = (camD = d) * L;
+      camT = d === camD ? 0 : camT + dt;
+      if (camT > 0.45) camD = d;
+      camL = lerp(camL, camD * L, 1 - Math.exp(-dt * 2.2));
+      x = m.x + camL;
+      /* nest and street both stay in the picture, not half a screen of sky */
+      y = lerp(m.y - 42, 630, 0.5);
+    } else {
+      x = m.x + (a !== null ? Math.cos(a) * (C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
+      y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
+    }
   }
   const s = 1 - Math.exp(-dt * (m?.dead ? 3 : G.ready > 0 ? 8 : 3.9)),
     sy = 1 - Math.exp(-dt * (m?.dead ? 3 : 11));
@@ -6029,7 +6256,7 @@ function arc(c, m, a, ab) {
     GS(c, full ? 'w' : hit ? 'r' : 'b', ex, ey, 14, 0.8);
     c.globalAlpha = 1;
   };
-  if (!ab && C(m).t === 'rifle') return line(C(m).range, m.ch >= 1);
+  if (!ab && C(m).t === 'rifle') return line(reach(C(m)), m.ch >= 1);
   if (k === 'rocket') return line(700);
   if (k === 'hook') return line(445);
   if (k === 'saw') {
@@ -6178,6 +6405,19 @@ function frame(dt) {
           }
         });
         c.globalAlpha = 1;
+      }
+    } else if (MAP === 2) {
+      /* Panelki: sunset with Vitosha and far blocks, and one row of blocks nearer to us */
+      c.fillStyle = '#c0685a';
+      c.fillRect(0, 0, VW, VH + 2);
+      if (IMG.dusk) {
+        const w = Math.max(VW * 1.3, VH * 2.9);
+        c.drawImage(IMG.dusk, -px * (w - VW), -py * (w / 2.4 - VH), w, w / 2.4);
+      }
+      if (IMG.city) {
+        const w = Math.max(VW * 1.75, VH * 3.7),
+          h = w * 0.375;
+        c.drawImage(IMG.city, -px * (w - VW), VH * 0.42 - py * h * 0.55, w, h);
       }
     } else {
     {
@@ -6841,11 +7081,15 @@ function frame(dt) {
     }
     c.globalAlpha = 1;
   }
-  /* bars */
+  /* bars. Where the camera is further out, they and the damage numbers keep their size on the screen */
+  const big = MAPS[MAP].view ? clamp(ZM, 1, 1.6) : 1;
   for (const p of L) {
     if (p.gh > 0 && G.me && p.team !== G.me.team) continue;
-    const x = p.x,
-      y = p.y - CLS[p.cls].h - 25,
+    c.save();
+    c.translate(p.x, p.y - CLS[p.cls].h - 13);
+    c.scale(big, big);
+    const x = 0,
+      y = -12,
       w = 56,
       own = p === G.me,
       col = own ? '#7be04f' : TC[p.team];
@@ -6881,6 +7125,7 @@ function frame(dt) {
                   ? ['Haste', '#ffb35c']
                   : [p.name, own ? '#c9ffb0' : TL[p.team]];
     txt(c, st[0], x, y - 5, 13, st[1], 'center', F2, 2.6);
+    c.restore();
   }
   for (let i = NUM.length; i--;) {
     const n = NUM[i];
@@ -6892,7 +7137,7 @@ function frame(dt) {
     const u = n.t / 0.85,
       k = n.t < 0.09 ? 1.5 - n.t * 5.5 : 1;
     c.globalAlpha = u > 0.6 ? (1 - u) / 0.4 : 1;
-    txt(c, n.s, n.x + n.dx * u, n.y - 46 * Math.sqrt(u), n.z * k, n.c, 'center', F1, 3.4);
+    txt(c, n.s, n.x + n.dx * u, n.y - 46 * Math.sqrt(u), n.z * k * big, n.c, 'center', F1, 3.4);
     c.globalAlpha = 1;
   }
   c.restore();
@@ -6910,7 +7155,7 @@ function frame(dt) {
   for (let b = 0; b < 3; b++) {
     c.globalAlpha = 0.38 + b * 0.17;
     c.beginPath();
-    for (let i = MAP === 1 ? 999 : b; i < flakes.length; i += 3) {
+    for (let i = MAP ? 999 : b; i < flakes.length; i += 3) {
       const f = flakes[i],
         d = 0.35 + b * 0.22 + f[2] * 0.2,
         x = (((f[0] * VW + t * -46 * d - ox * d * 1.1 + Math.sin(t + f[3]) * 14) % VW) + VW) % VW,
@@ -7294,6 +7539,9 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
+  ['Snipers and archers: from the high nest you see the whole street.', (m) => MAP === 2 && ['bow', 'rifle'].includes(C(m).t)],
+  ['Someone shooting from far away? Run from cover to cover, he needs time between shots.', (m) => MAP === 2 && !['bow', 'rifle'].includes(C(m).t)],
+  ['Short guns do not reach the high nests from the street. Shooters, get up there.', () => MAP === 2],
 ];
 /* who is fighting whom, with everybody's four picks */
 function versus(c, mx) {
@@ -7670,11 +7918,12 @@ function setA(i) {
   try {
     localStorage.idm_p = i < 0 ? 'random' : MAPS[i].id;
   } catch (e) {}
-  if (i) loadB();
+  if (i < 0) MAPS.forEach((_, k) => loadB(k));
+  else loadB(i);
   if (NET.role === 'host') NR?.presence({ A: i });
 }
 /* the arena screen: a big picture of each, the chosen one is wider and lit. Who is strong there comes from bot matches (arenas.js) */
-const ABOUT = { plant: ['Room for everyone', []], toxic: ['Close fights. The green stuff burns', [2, 3, 0]] };
+const ABOUT = { plant: ['Room for everyone', []], toxic: ['Close fights. The green stuff burns', [2, 3, 0]], panelki: ['Long shots. Cross when it is safe', [1, 5]] };
 let picked = 0,
   from = 'menu';
 function arenas(s) {
@@ -7777,7 +8026,7 @@ function go() {
   SHELL = [];
   const fr = NET.role === 'host' ? hostFriends() : [];
   start(merc, diff, false, LOADS, mode, fr, arPick());
-  if (MAP) loadB();
+  loadB(MAP);
   LOADS = G.me.load;
   if (NET.role === 'host') hostBegin();
   versus.n++;
@@ -8862,7 +9111,7 @@ function guestBegin(M, S, seat) {
   FEED = [];
   SHELL = [];
   start(0, 1, false, null, M.mode === 'koth' ? 'koth' : 'tdm', [], Number.isInteger(M.map) && MAPS[M.map] ? M.map : 0);
-  if (MAP) loadB();
+  loadB(MAP);
   G.cl = true;
   G.ev = [];
   G.P.forEach((p, i) => {
@@ -9387,7 +9636,10 @@ async function boot0() {
   setM(mode);
   setA(AR);
   netInit();
-  setTimeout(loadB, 2500);
+  /* the other arenas come after the menu is up, one after the other */
+  setTimeout(async () => {
+    for (let k = 1; k < MAPS.length; k++) await loadB(k);
+  }, 2500);
   /* the pictures of the arena screen, so nothing pops in when it opens */
   setTimeout(() => MAPS.forEach((_, i) => (new Image().src = `img/t${i}.webp`)), 900);
   merc = clamp(merc | 0, 0, NC - 1);
