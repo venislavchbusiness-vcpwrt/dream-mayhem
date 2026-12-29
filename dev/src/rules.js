@@ -304,7 +304,7 @@ const MAPS = [
       [540, 455, 170, 240, 's'],
       [1790, 601, 40, 104, 's'],
       [1805, 535, 25, 40, 's'],
-      [1000, 765, 60, 50, 's'],
+      [860, 765, 60, 50, 's'],
       [1170, 700, 140, 18, 's'],
       [1440, 765, 60, 50, 's'],
       [400, 575, 110, 24, 'p'],
@@ -358,6 +358,13 @@ function setMap(i) {
   R.push({ x: CX - 114, y: HY, w: 228, h: 26, k: 'p', t: 2 });
   for (const r of R) (r.k === 'p' ? PLAT : SOLID).push(r);
   for (const r of R) if (r.y > 0) SURF.push({ x1: r.x, x2: r.x + r.w, y: r.y, s: r.k !== 'p', r });
+  /* a building that stands on the end of a roof: the roof ends where the building starts, or bots try to walk through it */
+  for (const q of SURF)
+    for (const r of SOLID)
+      if (r !== q.r && r.y < q.y - 100 && Math.abs(r.y + r.h - q.y) < 3 && r.x < q.x2 && r.x + r.w > q.x1) {
+        if (r.x > q.x1 + 60 && r.x + r.w >= q.x2 - 2) q.x2 = r.x;
+        else if (r.x + r.w < q.x2 - 60 && r.x <= q.x1 + 2) q.x1 = r.x + r.w;
+      }
   HILL = SURF.findIndex((q) => q.r.t === 2);
   for (const [x, y, k] of M.pick.flatMap((q) => [q, [W - q[0], q[1], q[2]]]).concat([[CX, HY - (M.box || 0), 2]]))
     PICK.push({ x, y: y - (k ? 30 : 24), k, t: 0 });
@@ -1972,6 +1979,22 @@ function bot(p, dt) {
         if (gs >= 0) gx = clamp(q.x, SURF[gs].x1 + 26, SURF[gs].x2 - 26);
       }
     }
+    /* he wants to go somewhere but has hardly moved for a while: whatever stands in the way, take another way for a moment */
+    if (!a.sp0 || Math.abs(p.x - a.sp0.x) > 60 || Math.abs(p.y - a.sp0.y) > 160 || n.fire || p.was || p.hurt < 1 || a.br > 0 || a.hide === 1 || (!a.path.length && !a.going)) a.sp0 = { x: p.x, y: p.y, t: G.t };
+    else if (G.t - a.sp0.t > 2.2 && cur >= 0) {
+      const o = EDGE[cur].filter(([j]) => !SURF[j].bad && !SURF[j].mv && j !== a.path[0]);
+      a.sp0 = null;
+      if (o.length) a.det = { gs: o[(rnd() * o.length) | 0][0], t: G.t + 2.5 };
+    }
+    if (a.det) {
+      if (G.t > a.det.t || cur === a.det.gs || (a.los && a.dist < c.range * 0.8)) a.det = null;
+      else {
+        gs = a.det.gs;
+        gx = (SURF[gs].x1 + SURF[gs].x2) / 2;
+        a.heal = true;
+      }
+    }
+    a.going = gs >= 0 && gx !== null && Math.abs(gx - p.x) > 40;
     a.gx = gx;
     /* in the air nobody changes his mind (the plant stays as it was) */
     if (!(MAP && !p.g && a.path.length) && (gs !== a.goal || !a.path.length || cur !== a.last)) {

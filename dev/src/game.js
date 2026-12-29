@@ -1606,21 +1606,22 @@ function mending(dt) {
     }
   }
 }
-let camL = 0; // the long arena looks ahead slowly, so that turning round does not throw the picture about
+/* the long arena: the camera looks ahead to the side he faces and does not move because he aims. It turns only when he really has turned, not for every glance back */
+let camD = 1,
+  camT = 0,
+  camL = 0;
 function follow(dt) {
   mending(dt);
   const m = G.me,
-    V = MAPS[MAP].view || 1,
-    /* the long arena: the camera slides ahead while archers and snipers aim. No zoom, he found it distracting */
-    sc = V > 1 && m && !m.dead && m.in.aim !== null && ['bow', 'rifle'].includes(C(m).t);
+    V = MAPS[MAP].view || 1;
   {
     const q =
       G.state === 'demo' || !m
         ? 1.22
         : G.ready > 0
           ? lerp(V, 1.92, Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4))
-          : m.dead
-            ? 1.12 * V
+          : m.dead && V === 1
+            ? 1.12
             : V;
     ZM = G.ready > 0 && G.state === 'play' ? q : lerp(ZM, q, 1 - Math.exp(-dt * 4));
     if (Math.abs(ZM - q) < 0.002) ZM = q;
@@ -1640,11 +1641,21 @@ function follow(dt) {
     x = home ? (m.team ? W - 420 : 420) : k ? k.x : m.x;
     y = home ? 440 : k ? k.y - 70 : Math.min(m.y, 760);
   } else {
-    const a = m.in.aim;
-    x = m.x + (a !== null ? Math.cos(a) * (sc ? 380 : C(m).t === 'rifle' ? 210 : 78) : (MAPS[MAP].ahead ? (camL = lerp(camL, m.face * MAPS[MAP].ahead, 1 - Math.exp(-dt * 2.2))) : m.face * 74));
-    y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
-    /* the long arena: nest and street both stay in the picture, not half a screen of sky */
-    if (V > 1) y = lerp(y, 630, 0.5);
+    const a = m.in.aim,
+      L = MAPS[MAP].ahead;
+    if (L) {
+      const d = a !== null ? (Math.cos(a) < 0 ? -1 : 1) : m.face;
+      if (G.ready > 0) camL = (camD = d) * L;
+      camT = d === camD ? 0 : camT + dt;
+      if (camT > 0.45) camD = d;
+      camL = lerp(camL, camD * L, 1 - Math.exp(-dt * 2.2));
+      x = m.x + camL;
+      /* nest and street both stay in the picture, not half a screen of sky */
+      y = lerp(m.y - 42, 630, 0.5);
+    } else {
+      x = m.x + (a !== null ? Math.cos(a) * (C(m).t === 'rifle' ? 210 : 78) : m.face * 74);
+      y = m.y - 42 + (a !== null ? Math.sin(a) * 34 : 0);
+    }
   }
   const s = 1 - Math.exp(-dt * (m?.dead ? 3 : G.ready > 0 ? 8 : 3.9)),
     sy = 1 - Math.exp(-dt * (m?.dead ? 3 : 11));
@@ -3014,7 +3025,7 @@ const TIP = [
   ['The green burns a quarter of your health every second. Get out fast.', () => MAP === 1],
   ['Hook, push or blast somebody into the green. If it kills him, the kill is yours.', () => MAP === 1],
   ['The moving platform carries orbs. It goes low, right over the green.', () => MAP === 1],
-  ['Snipers and archers: hold to aim and you see further ahead.', (m) => MAP === 2 && ['bow', 'rifle'].includes(C(m).t)],
+  ['Snipers and archers: from the high nest you see the whole street.', (m) => MAP === 2 && ['bow', 'rifle'].includes(C(m).t)],
   ['Someone shooting from far away? Run from cover to cover, he needs time between shots.', (m) => MAP === 2 && !['bow', 'rifle'].includes(C(m).t)],
   ['Short guns do not reach the high nests from the street. Shooters, get up there.', () => MAP === 2],
 ];

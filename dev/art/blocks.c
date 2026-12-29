@@ -44,7 +44,7 @@ int main(int c,char**v){(void)c;G=calloc(1,W*1100);KEY=nrm(V(-.52f,.62f,.58f));F
  np=0;nd=0;
  for(int i=0;i<2;i++){int pt=i?PAINTR:PAINTB;
   pan(XX(-10,80),-420,80,1600,1,pt);pan(XX(70,640),695,640,405,0,pt);pan(XX(710,1120),815,1120,285,1,pt);vessel(XX(90,270),445,270,120,pt);
-  slabs(XX(1000,60),765,60,50);slabs(XX(1440,60),765,60,50);step(XX(1010,100),695,100,24,pt,815);step(XX(1590,90),690,90,24,pt,815);
+  slabs(XX(860,60),765,60,50);slabs(XX(1440,60),765,60,50);step(XX(1010,100),695,100,24,pt,815);step(XX(1590,90),690,90,24,pt,815);
   float d[][4]={DECKS};for(int j=0;j<(int)(sizeof d/sizeof*d);j++)deck2(XX(d[j][0],d[j][2]),d[j][1],d[j][2],0,0);
   mast(XX(420,0),695,120);mast(XX(566,0),455,84);dish(XX(676,0),455,i?-1:1);{float a=372,e=536;rail(i?W-e:a,i?W-a:e,-695,-42,DIM);}
   pan(XX(540,170),455,170,240,1,pt);nest(XX(1130,220),400,220,24,pt,815);roof(XX(1170,140),700,140,18,pt);
