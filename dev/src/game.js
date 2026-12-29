@@ -1611,7 +1611,7 @@ function follow(dt) {
   mending(dt);
   const m = G.me,
     V = MAPS[MAP].view || 1,
-    /* the long arena: archers and snipers look further ahead while they aim, like through a scope */
+    /* the long arena: the camera slides ahead while archers and snipers aim. No zoom, he found it distracting */
     sc = V > 1 && m && !m.dead && m.in.aim !== null && ['bow', 'rifle'].includes(C(m).t);
   {
     const q =
@@ -1621,9 +1621,7 @@ function follow(dt) {
           ? lerp(V, 1.92, Math.pow(clamp((G.ready - 0.15) / 2.6, 0, 1), 1.4))
           : m.dead
             ? 1.12 * V
-            : sc
-              ? MAPS[MAP].scope
-              : V;
+            : V;
     ZM = G.ready > 0 && G.state === 'play' ? q : lerp(ZM, q, 1 - Math.exp(-dt * 4));
     if (Math.abs(ZM - q) < 0.002) ZM = q;
     VW = BW * ZM;

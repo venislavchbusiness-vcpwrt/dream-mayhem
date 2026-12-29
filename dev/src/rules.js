@@ -293,7 +293,6 @@ const MAPS = [
     long: true, // archers and snipers keep further away here
     view: 1.2, // the camera is this much further out. More than that and a jump looks like on the moon: same time, less screen
     ahead: 200, // so it looks further ahead instead (74 elsewhere)
-    scope: 1.6, // and this far out while an archer or sniper aims
     sight: 1.4, // how much further the bots see
     reach: 900, // and the sniper's bullet flies this far (547 elsewhere)
     mid: 575,
